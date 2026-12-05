@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b57d0">
+  <title>WCAG Checker</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="skip">Vai al contenuto</a>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="#/scan"><span aria-hidden="true">◎</span> WCAG Checker</a>
+      <button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="main-nav"><span aria-hidden="true">☰</span> <span data-i18n="menu">Menu</span></button>
+      <nav id="main-nav" class="main-nav" aria-label="Principale" data-i18n-aria="navLabel">
+        <a href="#/scan" data-view="scan" data-i18n="navScan">Scansione</a>
+        <a href="#/archive" data-view="archive" data-i18n="navArchive">Archivio</a>
+        <a href="#/tests" data-view="tests" data-i18n="navTests">Casi di test</a>
+        <a href="#/flows" data-view="flows" data-i18n="navFlows">User flow</a>
+        <a href="#/matrix" data-view="matrix" data-i18n="navMatrix">Multi-ambiente</a>
+        <a href="#/contrast" data-view="contrast" data-i18n="navContrast">Contrasto</a>
+        <a href="#/dashboard" data-view="dashboard" data-i18n="navDashboard">Dashboard</a>
+      </nav>
+      <div class="lang" role="group" aria-label="Lingua / Language">
+        <button type="button" class="lang-btn" data-lang="it" aria-pressed="true" lang="it">IT<span class="sr"> – Italiano</span></button>
+        <button type="button" class="lang-btn" data-lang="en" aria-pressed="false" lang="en">EN<span class="sr"> – English</span></button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <!-- ===================== SCANSIONE ===================== -->
+    <section class="view" id="view-scan" aria-labelledby="scan-title">
+      <div class="scan-box">
+        <h1 id="scan-title" data-i18n="scanTitle">Analizza una pagina web</h1>
+        <form id="scan-form" novalidate>
+          <label for="url" data-i18n="urlLabel">Indirizzo della pagina</label>
+          <div class="row">
+            <input id="url" name="url" type="url" inputmode="url" autocomplete="url"
+                   placeholder="https://www.esempio.it" data-i18n-ph="urlPh" required aria-describedby="url-hint url-error">
+            <button type="submit" id="scan-btn" data-i18n="scanBtn">Avvia scansione</button>
+          </div>
+          <p id="url-hint" class="hint" data-i18n="urlHint">Inserisci un URL pubblico. La scansione richiede di solito 10–30 secondi.</p>
+          <p class="check">
+            <input type="checkbox" id="bp" name="bp">
+            <label for="bp" data-i18n="bpLabel">Includi anche le buone pratiche (non obbligatorie per WCAG)</label>
+          </p>
+          <p id="url-error" class="error" role="alert" hidden></p>
+        </form>
+      </div>
+
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+
+      <section id="report" hidden aria-labelledby="report-title">
+        <p id="report-source" class="source-banner" hidden></p>
+        <div class="report-head">
+          <div class="report-id">
+            <h2 id="report-title" tabindex="-1" data-i18n="reportTitle">Report di accessibilità</h2>
+            <p class="meta" id="report-meta"></p>
+          </div>
+          <div class="actions">
+            <button type="button" id="btn-save" data-i18n="saveScan">Salva nell'archivio</button>
+            <button type="button" class="secondary" id="btn-pdf" data-i18n="downloadPdf">Scarica PDF</button>
+            <button type="button" class="secondary" id="btn-print" data-i18n="print">Stampa</button>
+            <button type="button" class="secondary" id="btn-json">JSON</button>
+            <button type="button" class="secondary" id="btn-csv">CSV</button>
+          </div>
+        </div>
+
+        <div class="summary" id="summary"></div>
+
+        <div class="charts">
+          <figure class="chart-card" aria-labelledby="bar-title">
+            <figcaption>
+              <h3 id="bar-title" data-i18n="barTitle">Regole più violate</h3>
+              <p class="chart-sub" data-i18n="barSub">Numero di elementi coinvolti per regola (prime 10)</p>
+            </figcaption>
+            <div id="bar-chart"></div>
+          </figure>
+          <figure class="chart-card" aria-labelledby="pie-title">
+            <figcaption>
+              <h3 id="pie-title" data-i18n="pieTitle">Violazioni per principio WCAG</h3>
+              <p class="chart-sub" data-i18n="pieSub">Elementi coinvolti, suddivisi tra i 4 principi</p>
+            </figcaption>
+            <div id="pie-chart"></div>
+          </figure>
+        </div>
+
+        <div class="notice" data-i18n-html="notice"></div>
+
+        <div class="tabs" role="tablist" aria-labelledby="report-title">
+          <button type="button" role="tab" id="tab-issues" aria-controls="panel-issues" aria-selected="true"><span data-i18n="tabIssues">Problemi rilevati</span> <span class="pill" id="pill-issues"></span></button>
+          <button type="button" role="tab" id="tab-manual" aria-controls="panel-manual" aria-selected="false" tabindex="-1"><span data-i18n="tabPageTests">Casi di test</span> <span class="pill" id="pill-manual"></span></button>
+          <button type="button" role="tab" id="tab-tickets" aria-controls="panel-tickets" aria-selected="false" tabindex="-1"><span data-i18n="tabTickets">Ticket bug</span> <span class="pill" id="pill-tickets"></span></button>
+        </div>
+
+        <div role="tabpanel" id="panel-issues" aria-labelledby="tab-issues" class="panel">
+          <div class="toolbar">
+            <fieldset class="seg">
+              <legend data-i18n="groupBy">Raggruppa per</legend>
+              <input type="radio" name="group" id="g-crit" value="criterion" checked><label for="g-crit" data-i18n="byCriterion">Criterio WCAG</label>
+              <input type="radio" name="group" id="g-imp" value="impact"><label for="g-imp" data-i18n="bySeverity">Gravità</label>
+              <input type="radio" name="group" id="g-pr" value="principle"><label for="g-pr" data-i18n="byPrinciple">Principio</label>
+            </fieldset>
+            <details class="filters-box">
+              <summary data-i18n="filters">Filtri</summary>
+              <fieldset class="filters">
+                <legend data-i18n="showSeverity">Mostra gravità</legend>
+                <label><input type="checkbox" name="imp" value="critical" checked> <span data-i18n="imp_critical">Critico</span></label>
+                <label><input type="checkbox" name="imp" value="serious" checked> <span data-i18n="imp_serious">Grave</span></label>
+                <label><input type="checkbox" name="imp" value="moderate" checked> <span data-i18n="imp_moderate">Moderato</span></label>
+                <label><input type="checkbox" name="imp" value="minor" checked> <span data-i18n="imp_minor">Lieve</span></label>
+              </fieldset>
+              <label class="check-inline"><input type="checkbox" id="show-incomplete"> <span data-i18n="showIncomplete">Mostra elementi da verificare manualmente</span></label>
+            </details>
+          </div>
+          <div id="results"></div>
+        </div>
+
+        <div role="tabpanel" id="panel-manual" aria-labelledby="tab-manual" class="panel" hidden>
+          <p data-i18n="pageTestsIntro">I criteri che uno strumento non può verificare del tutto vanno controllati con casi di test manuali. Qui trovi quelli collegati a questa pagina.</p>
+          <div id="page-tests"></div>
+        </div>
+
+        <div role="tabpanel" id="panel-tickets" aria-labelledby="tab-tickets" class="panel" hidden>
+          <p data-i18n="ticketsIntro">Crea un ticket di bug per ogni problema da assegnare al team.</p>
+          <div class="ticket-settings">
+            <label for="gh-repo" data-i18n="ghRepo">Repository GitHub (facoltativo)</label>
+            <input id="gh-repo" type="text" placeholder="organizzazione/repository" data-i18n-ph="ghRepoPh" aria-describedby="gh-hint" autocomplete="off" spellcheck="false">
+            <p id="gh-hint" class="hint" data-i18n="ghHint">Se lo indichi, ogni ticket avrà un pulsante per aprire la issue già compilata su GitHub.</p>
+          </div>
+          <div class="toolbar">
+            <button type="button" class="secondary" id="tk-all" data-i18n="selectAll">Seleziona tutti</button>
+            <button type="button" class="secondary" id="tk-none" data-i18n="selectNone">Deseleziona tutti</button>
+            <span class="spacer"></span>
+            <button type="button" id="tk-jira" data-i18n="exportJira">Esporta per Jira (CSV)</button>
+            <button type="button" class="secondary" id="tk-md" data-i18n="exportMd">Markdown</button>
+            <button type="button" class="secondary" id="tk-json">JSON</button>
+          </div>
+          <p id="tk-count" class="hint" aria-live="polite"></p>
+          <ul id="ticket-list" class="ticket-list"></ul>
+        </div>
+
+        <details class="screenshot-full">
+          <summary data-i18n="preview">Anteprima della pagina analizzata</summary>
+          <img id="page-shot" alt="">
+        </details>
+      </section>
+    </section>
+
+    <!-- ===================== ARCHIVIO ===================== -->
+    <section class="view" id="view-archive" hidden aria-labelledby="archive-title">
+      <h1 id="archive-title" data-i18n="archiveTitle">Archivio scansioni</h1>
+      <p data-i18n="archiveIntro">Le scansioni salvate. Seleziona due scansioni della stessa pagina per confrontare la situazione prima e dopo le correzioni.</p>
+      <div class="toolbar">
+        <label for="ar-filter" data-i18n="filterProject">Progetto</label>
+        <select id="ar-filter"></select>
+        <label for="ar-search" class="sr" data-i18n="search">Cerca</label>
+        <input id="ar-search" type="search" data-i18n-ph="searchPh" placeholder="Cerca per nome o URL">
+        <span class="spacer"></span>
+        <button type="button" id="ar-compare" disabled data-i18n="compareSelected">Confronta selezionate</button>
+      </div>
+      <p id="ar-hint" class="hint" aria-live="polite"></p>
+      <div id="archive-list"></div>
+    </section>
+
+    <!-- ===================== CONFRONTO ===================== -->
+    <section class="view" id="view-compare" hidden aria-labelledby="compare-title">
+      <p><a href="#/archive" data-i18n="backArchive">← Torna all'archivio</a></p>
+      <h1 id="compare-title" data-i18n="compareTitle">Confronto pre-fix / post-fix</h1>
+      <div id="compare-body"></div>
+    </section>
+
+    <!-- ===================== CASI DI TEST ===================== -->
+    <section class="view" id="view-tests" hidden aria-labelledby="tests-title">
+      <h1 id="tests-title" data-i18n="testsTitle">Casi di test</h1>
+      <p data-i18n="testsIntro">Gestisci i casi di test manuali di accessibilità: precondizioni, step, risultato atteso ed effettivo, evidenze, ambiente, tester e data di esecuzione.</p>
+      <div class="toolbar">
+        <button type="button" id="tc-new" data-i18n="tcNew">Nuovo caso di test</button>
+        <button type="button" class="secondary" id="tc-generate" data-i18n="tcGenerate">Genera dai criteri WCAG</button>
+        <button type="button" class="secondary" id="tc-csv" data-i18n="tcExport">Esporta CSV</button>
+      </div>
+      <div class="filter-row" role="group" aria-label="Filtri" data-i18n-aria="filters">
+        <div><label for="tc-f-project" data-i18n="project">Progetto</label><select id="tc-f-project"></select></div>
+        <div><label for="tc-f-release" data-i18n="release">Release</label><select id="tc-f-release"></select></div>
+        <div><label for="tc-f-status" data-i18n="tcStatus">Esito</label><select id="tc-f-status"></select></div>
+        <div><label for="tc-f-q" data-i18n="search">Cerca</label><input id="tc-f-q" type="search"></div>
+      </div>
+      <p id="tc-count" class="hint" aria-live="polite"></p>
+      <div class="tc-layout">
+        <div id="tc-list" class="tc-list"></div>
+        <div id="tc-detail" class="tc-detail" hidden></div>
+      </div>
+    </section>
+
+    <!-- ===================== USER FLOW ===================== -->
+    <section class="view" id="view-flows" hidden aria-labelledby="flows-title">
+      <h1 id="flows-title" data-i18n="flowsTitle">User flow</h1>
+      <p data-i18n="flowsIntro">Registra un percorso utente (click, testo, tasti, scroll, navigazione) e inserisci checkpoint di scansione: a ogni checkpoint lo strumento analizza lo stato della pagina in quel momento, compresi focus nelle modali e messaggi non annunciati.</p>
+      <div id="flow-recorder" class="card-box">
+        <h2 data-i18n="recTitle">Nuova registrazione</h2>
+        <form id="rec-form" class="row wrap-row">
+          <label for="rec-url" class="sr" data-i18n="urlLabel">Indirizzo</label>
+          <input id="rec-url" type="url" required placeholder="https://www.esempio.it" data-i18n-ph="urlPh">
+          <label for="rec-device" class="sr" data-i18n="device">Dispositivo</label>
+          <select id="rec-device"></select>
+          <button type="submit" id="rec-start" data-i18n="recStart">Avvia registrazione</button>
+        </form>
+        <p class="hint" data-i18n="recHint">Suggerimento: per provare, usa il sito dimostrativo incluso.</p>
+        <div id="rec-live" hidden></div>
+      </div>
+      <h2 data-i18n="flowsSaved">Flussi salvati</h2>
+      <div id="flow-list"></div>
+      <div id="flow-run" hidden></div>
+    </section>
+
+    <!-- ===================== MULTI-AMBIENTE ===================== -->
+    <section class="view" id="view-matrix" hidden aria-labelledby="matrix-title">
+      <h1 id="matrix-title" data-i18n="matrixTitle">Test multi-browser e multi-dispositivo</h1>
+      <p data-i18n="matrixIntro">Analizza la stessa pagina in browser, dispositivi e preferenze diverse e confronta i risultati con l'ambiente di riferimento.</p>
+      <form id="mx-form" class="card-box">
+        <label for="mx-url" data-i18n="urlLabel">Indirizzo della pagina</label>
+        <input id="mx-url" type="url" required placeholder="https://www.esempio.it" data-i18n-ph="urlPh">
+        <fieldset class="mx-grid-wrap">
+          <legend data-i18n="mxEnvs">Browser e dispositivi</legend>
+          <div id="mx-grid"></div>
+        </fieldset>
+        <fieldset>
+          <legend data-i18n="mxVariants">Preferenze e visualizzazione</legend>
+          <p class="hint" data-i18n="mxVariantsHint">Eseguite su Chromium desktop (ambiente di riferimento).</p>
+          <div id="mx-variants" class="chip-list"></div>
+        </fieldset>
+        <p id="mx-count" class="hint" aria-live="polite"></p>
+        <button type="submit" id="mx-start" data-i18n="mxStart">Avvia test</button>
+      </form>
+      <div id="mx-status" role="status" aria-live="polite" class="status"></div>
+      <div id="mx-results"></div>
+    </section>
+
+    <!-- ===================== CONTRASTO ===================== -->
+    <section class="view" id="view-contrast" hidden aria-labelledby="contrast-title">
+      <h1 id="contrast-title" data-i18n="contrastTitle">Verificatore di contrasto</h1>
+      <p data-i18n="contrastIntro">Modifica i colori per verificare i requisiti WCAG. Lo strumento suggerisce il colore accessibile più vicino all'originale.</p>
+      <div class="contrast-layout">
+        <div class="card-box">
+          <div class="color-field">
+            <label for="cc-fg" data-i18n="ccText">Colore del testo</label>
+            <div class="row"><input type="color" id="cc-fg-pick" aria-labelledby="cc-fg-lbl"><span id="cc-fg-lbl" class="sr" data-i18n="ccTextPick">Selettore colore testo</span><input id="cc-fg" type="text" value="#777777" spellcheck="false" autocomplete="off"></div>
+          </div>
+          <div class="color-field">
+            <label for="cc-bg" data-i18n="ccBg">Colore di sfondo</label>
+            <div class="row"><input type="color" id="cc-bg-pick" aria-labelledby="cc-bg-lbl"><span id="cc-bg-lbl" class="sr" data-i18n="ccBgPick">Selettore colore sfondo</span><input id="cc-bg" type="text" value="#ffffff" spellcheck="false" autocomplete="off"></div>
+          </div>
+          <button type="button" class="secondary" id="cc-swap" data-i18n="ccSwap">Inverti colori</button>
+        </div>
+        <div class="card-box">
+          <p class="cc-ratio"><span data-i18n="ccRatio">Rapporto di contrasto</span>: <strong id="cc-ratio">—</strong></p>
+          <ul id="cc-checks" class="cc-checks"></ul>
+          <div id="cc-preview" class="cc-preview">
+            <p class="cc-normal" data-i18n="ccSampleNormal">Testo normale di esempio (16px)</p>
+            <p class="cc-large" data-i18n="ccSampleLarge">Testo grande di esempio (24px)</p>
+          </div>
+        </div>
+      </div>
+      <h2 data-i18n="ccSuggestions">Colori accessibili più vicini</h2>
+      <div id="cc-suggestions"></div>
+      <h2 data-i18n="ccFromReport">Problemi di contrasto dell'ultima scansione</h2>
+      <div id="cc-report"></div>
+      <h2 data-i18n="ccExport">Esporta variabili CSS</h2>
+      <label for="cc-css" class="sr" data-i18n="ccExport">Esporta variabili CSS</label>
+      <textarea id="cc-css" rows="8" readonly class="code"></textarea>
+      <div class="toolbar"><button type="button" id="cc-copy" data-i18n="copy">Copia</button><button type="button" class="secondary" id="cc-dl" data-i18n="ccDownload">Scarica .css</button></div>
+    </section>
+
+    <!-- ===================== DASHBOARD ===================== -->
+    <section class="view" id="view-dashboard" hidden aria-labelledby="dash-title">
+      <h1 id="dash-title" data-i18n="dashTitle">Accessibility Quality Dashboard</h1>
+      <div class="toolbar">
+        <div><label for="db-project" data-i18n="project">Progetto</label> <select id="db-project"></select></div>
+        <div><label for="db-release" data-i18n="release">Release</label> <select id="db-release"></select></div>
+        <span class="spacer"></span>
+        <button type="button" class="secondary" id="db-demo" data-i18n="loadDemo">Carica dati dimostrativi</button>
+        <button type="button" class="secondary" id="db-demo-rm" data-i18n="removeDemo">Rimuovi dati dimostrativi</button>
+      </div>
+      <div id="dash-body"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <dialog id="ticket-dialog" aria-labelledby="td-title">
+    <form method="dialog" class="dialog-inner">
+      <div class="dialog-head">
+        <h2 id="td-title" data-i18n="ticketPreview">Anteprima ticket</h2>
+        <button type="submit" class="icon-btn" aria-label="Chiudi" data-i18n-aria="close">✕</button>
+      </div>
+      <label for="td-summary" data-i18n="ticketSummary">Titolo</label>
+      <input id="td-summary" type="text">
+      <div class="td-meta" id="td-meta"></div>
+      <label for="td-body" data-i18n="ticketBody">Descrizione (Markdown)</label>
+      <textarea id="td-body" rows="14"></textarea>
+      <div class="dialog-actions">
+        <button type="button" id="td-copy" data-i18n="copy">Copia</button>
+        <button type="button" class="secondary" id="td-md" data-i18n="downloadMd">Scarica .md</button>
+        <a class="button secondary" id="td-gh" target="_blank" rel="noopener noreferrer" hidden data-i18n="openGh">Apri issue su GitHub</a>
+        <span id="td-status" class="hint" role="status"></span>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="form-dialog" aria-labelledby="fd-title">
+    <form id="fd-form" method="dialog" class="dialog-inner">
+      <div class="dialog-head">
+        <h2 id="fd-title"></h2>
+        <button type="submit" value="cancel" class="icon-btn" aria-label="Chiudi" data-i18n-aria="close" formnovalidate>✕</button>
+      </div>
+      <div id="fd-fields"></div>
+      <div class="dialog-actions">
+        <button type="submit" id="fd-submit" value="ok">OK</button>
+        <button type="submit" value="cancel" class="secondary" formnovalidate data-i18n="cancel">Annulla</button>
+      </div>
+    </form>
+  </dialog>
+
+  <footer class="site-footer wrap">
+    <p data-i18n="footer">Motore di analisi: axe-core (Deque Systems). I risultati non sostituiscono un audit manuale.</p>
+  </footer>
+
+  <script src="wcag-data.js"></script>
+  <script src="i18n.js"></script>
+  <script src="i18n-v3.js"></script>
+  <script src="core.js"></script>
+  <script src="color.js"></script>
+  <script src="charts.js"></script>
+  <script src="inspector.js"></script>
+  <script src="scan.js"></script>
+  <script src="archive.js"></script>
+  <script src="tests.js"></script>
+  <script src="flows.js"></script>
+  <script src="matrix.js"></script>
+  <script src="contrast.js"></script>
+  <script src="dashboard.js"></script>
+  <script>App.start();</script>
+</body>
+</html>

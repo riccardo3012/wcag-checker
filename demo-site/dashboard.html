@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="it">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Demo Banca – Area clienti</title>
+<link rel="stylesheet" href="demo.css"></head>
+<body>
+<header><strong>Demo Banca</strong> <span>Area clienti</span></header>
+<main>
+  <h1>Il tuo conto</h1>
+  <p>Saldo disponibile: <strong>1.234,56 €</strong></p>
+  <button id="open-settings" class="btn">Impostazioni</button>
+  <div class="wide-table">Movimenti: 01/12 Bonifico 250,00 € · 28/11 Pagamento POS 32,10 € · 25/11 Stipendio 1.800,00 €</div>
+  <!-- Errore: la modale si apre ma il focus resta sul pulsante -->
+  <div id="settings" class="modal" role="dialog" aria-modal="true" aria-labelledby="st-title" hidden>
+    <h2 id="st-title">Impostazioni</h2>
+    <label><input type="checkbox"> Notifiche via email</label>
+    <button id="close-settings" class="btn">Chiudi</button>
+  </div>
+</main>
+<script>
+const m = document.getElementById('settings');
+document.getElementById('open-settings').addEventListener('click', () => { m.hidden = false; });
+document.getElementById('close-settings').addEventListener('click', () => { m.hidden = true; });
+</script>
+</body></html>

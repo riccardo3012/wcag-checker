@@ -1,0 +1,25 @@
+# Avvio con PostgreSQL: docker compose up -d   →   http://localhost:3000
+# (senza questo file l'app usa SQLite nel volume dei dati)
+services:
+  app:
+    build: .
+    ports: ["3000:3000"]
+    environment:
+      DATABASE_URL: postgres://wcag:wcag@db:5432/wcag
+    depends_on:
+      db: { condition: service_healthy }
+    volumes: ["wcag-data:/app/data"]
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: wcag
+      POSTGRES_PASSWORD: wcag   # cambiare in produzione
+      POSTGRES_DB: wcag
+    volumes: ["wcag-pg:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wcag"]
+      interval: 5s
+      retries: 10
+volumes:
+  wcag-data:
+  wcag-pg:

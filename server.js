@@ -1,0 +1,211 @@
+'use strict';
+
+const path = require('path');
+const express = require('express');
+const db = require('./lib/db');
+const { scan, scanMatrix, VARIANTS } = require('./lib/scanner');
+const { htmlToPdf } = require('./lib/pdf');
+const { closeBrowsers, engineAvailability, ENGINES, DEVICES, pageKey } = require('./lib/browser');
+const { compareReports } = require('./lib/compare');
+const testcases = require('./lib/testcases');
+const flowsLib = require('./lib/flows');
+const dashboard = require('./lib/dashboard');
+
+const PORT = Number(process.env.PORT || 3000);
+const MAX_CONCURRENT = Number(process.env.MAX_CONCURRENT_SCANS || 2);
+
+const app = express();
+app.use(express.json({ limit: '25mb' })); // i report salvati includono le schermate
+app.use(express.static(path.join(__dirname, 'public')));
+if (process.env.ENABLE_DEMO_SITE !== '0') app.use('/demo-site', express.static(path.join(__dirname, 'demo-site')));
+
+// --- Coda per limitare i browser aperti contemporaneamente -------------------------
+let running = 0;
+const waiting = [];
+const acquire = () => (running < MAX_CONCURRENT ? (running++, Promise.resolve()) : new Promise((r) => waiting.push(r)));
+const release = () => { const next = waiting.shift(); if (next) next(); else running--; };
+async function limited(fn) { await acquire(); try { return await fn(); } finally { release(); } }
+
+// --- Lavori lunghi (matrice, riproduzione flussi) -------------------------------------
+const jobs = new Map();
+function startJob(kind, fn) {
+  const job = { id: db.newId('job'), kind, status: 'running', done: 0, total: 0, startedAt: Date.now() };
+  jobs.set(job.id, job);
+  limited(() => fn((done, total) => { job.done = done; job.total = total; }))
+    .then((result) => { job.status = 'done'; job.result = result; })
+    .catch((err) => { job.status = 'error'; job.error = err.userFacing ? err.code : 'internal'; job.detail = err.detail; if (!err.userFacing) console.error(`[${kind}]`, err); })
+    .finally(() => setTimeout(() => jobs.delete(job.id), 30 * 60 * 1000).unref());
+  return job;
+}
+app.get('/api/jobs/:id', (req, res) => {
+  const j = jobs.get(req.params.id);
+  if (!j) return res.status(404).json({ error: 'not_found' });
+  res.json(j);
+});
+
+const wrap = (fn) => async (req, res) => {
+  try {
+    const out = await fn(req, res);
+    if (out !== undefined && !res.headersSent) res.json(out);
+  } catch (err) {
+    if (err.userFacing) return res.status(422).json({ error: err.code, detail: err.detail });
+    console.error('[api]', req.method, req.path, err);
+    res.status(500).json({ error: 'internal' });
+  }
+};
+const notFound = (res) => res.status(404).json({ error: 'not_found' });
+const str = (v, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+// --- Scansione singola ------------------------------------------------------------------
+app.post('/api/scan', wrap(async (req, res) => {
+  const url = str(req.body?.url, 2048);
+  if (!url) return res.status(400).json({ error: 'empty_url' });
+  return limited(() => scan(url, { includeBestPractices: !!req.body.bestPractices, env: req.body.env || {} }));
+}));
+
+app.get('/api/engines', wrap(async () => ({ availability: await engineAvailability(), engines: ENGINES, devices: Object.keys(DEVICES), variants: Object.keys(VARIANTS) })));
+
+// --- Matrice multi-ambiente ---------------------------------------------------------------
+app.post('/api/matrix', wrap(async (req, res) => {
+  const url = str(req.body?.url, 2048);
+  if (!url) return res.status(400).json({ error: 'empty_url' });
+  const combos = (Array.isArray(req.body.combos) ? req.body.combos : [])
+    .filter((c) => ENGINES.includes(c.engine) && DEVICES[c.device] && VARIANTS[c.variant]);
+  const job = startJob('matrix', (progress) => scanMatrix(url, combos, { onProgress: progress }));
+  return { jobId: job.id };
+}));
+
+// --- Archivio scansioni ------------------------------------------------------------------
+app.post('/api/scans', wrap(async (req, res) => {
+  const r = req.body?.report;
+  if (!r || !Array.isArray(r.violations) || typeof r.finalUrl !== 'string') return res.status(400).json({ error: 'bad_report' });
+  const doc = {
+    ...r,
+    id: db.newId('scan'),
+    name: str(req.body.name, 120) || r.title || r.finalUrl,
+    project: str(req.body.project, 120),
+    release: str(req.body.release, 120),
+    notes: str(req.body.notes, 2000),
+    pageKey: pageKey(r.finalUrl),
+    savedAt: new Date().toISOString(),
+  };
+  await dashboard.scans.put(doc);
+  return dashboard.scanSummary(doc);
+}));
+app.get('/api/scans', wrap(async (req) => (await dashboard.scans.list({ project: str(req.query.project, 120), parent: str(req.query.pageKey, 2048) }))
+  .sort((a, b) => b.scannedAt.localeCompare(a.scannedAt))));
+app.get('/api/scans/:id', wrap(async (req, res) => (await dashboard.scans.get(req.params.id)) || notFound(res)));
+app.patch('/api/scans/:id', wrap(async (req, res) => {
+  const s = await dashboard.scans.get(req.params.id);
+  if (!s) return notFound(res);
+  for (const k of ['name', 'project', 'release', 'notes']) if (typeof req.body[k] === 'string') s[k] = str(req.body[k], k === 'notes' ? 2000 : 120);
+  await dashboard.scans.put(s);
+  return dashboard.scanSummary(s);
+}));
+app.delete('/api/scans/:id', wrap(async (req) => ({ ok: await dashboard.scans.remove(req.params.id) })));
+
+// --- Confronto pre/post fix ----------------------------------------------------------------
+app.get('/api/compare', wrap(async (req, res) => {
+  const [a, b] = await Promise.all([dashboard.scans.get(String(req.query.before || '')), dashboard.scans.get(String(req.query.after || ''))]);
+  if (!a || !b) return notFound(res);
+  if (a.pageKey !== b.pageKey) return res.status(422).json({ error: 'different_pages' });
+  const [before, after] = a.scannedAt <= b.scannedAt ? [a, b] : [b, a];
+  const strip = (s) => ({ id: s.id, name: s.name, scannedAt: s.scannedAt, finalUrl: s.finalUrl, release: s.release, project: s.project, pageScreenshot: s.pageScreenshot });
+  return { before: strip(before), after: strip(after), ...compareReports(before, after) };
+}));
+
+// --- Casi di test -------------------------------------------------------------------------------
+app.get('/api/testcases', wrap(async (req) => testcases.list({ project: req.query.project, release: req.query.release, status: req.query.status })));
+app.post('/api/testcases', wrap(async (req) => testcases.create(req.body || {})));
+app.post('/api/testcases/generate', wrap(async (req) => testcases.generate({
+  criteria: req.body.criteria, url: str(req.body.url, 2048), project: str(req.body.project, 120), release: str(req.body.release, 120), lang: req.body.lang === 'en' ? 'en' : 'it',
+})));
+app.get('/api/testcases/:id', wrap(async (req, res) => (await testcases.get(req.params.id)) || notFound(res)));
+app.put('/api/testcases/:id', wrap(async (req, res) => (await testcases.update(req.params.id, req.body || {})) || notFound(res)));
+app.delete('/api/testcases/:id', wrap(async (req) => ({ ok: await testcases.remove(req.params.id) })));
+
+// Evidenze: caricamento binario (corpo della richiesta = file)
+app.post('/api/evidence', express.raw({ type: Object.keys(db.EVIDENCE_TYPES), limit: '15mb' }), wrap(async (req, res) => {
+  if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'unsupported_type' });
+  return db.saveEvidence(req.body, req.headers['content-type'].split(';')[0]);
+}));
+app.get('/evidence/:file', async (req, res) => {
+  try {
+    const ev = await db.getEvidence(req.params.file);
+    if (!ev) return notFound(res);
+    res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; media-src 'self'");
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, max-age=86400, immutable');
+    res.type(ev.mime).send(ev.data);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'server_error' });
+  }
+});
+
+// --- User flow: registrazione -------------------------------------------------------------------
+app.post('/api/recorder', wrap(async (req, res) => {
+  const url = str(req.body?.url, 2048);
+  if (!url) return res.status(400).json({ error: 'empty_url' });
+  return flowsLib.startSession({ url, env: req.body.env || {} });
+}));
+app.post('/api/recorder/:id/action', wrap(async (req) => flowsLib.sessionAction(req.params.id, req.body || {})));
+app.get('/api/recorder/:id/checkpoint/:n', wrap(async (req, res) => flowsLib.sessionCheckpoint(req.params.id, Number(req.params.n)) || notFound(res)));
+app.delete('/api/recorder/:id', wrap(async (req) => (await flowsLib.closeSession(req.params.id)) || { steps: [] }));
+
+// --- User flow: salvataggio e riproduzione ---------------------------------------------------------
+app.get('/api/flows', wrap(async () => (await flowsLib.flows.list()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))));
+app.post('/api/flows', wrap(async (req) => flowsLib.saveFlow(req.body || {})));
+app.get('/api/flows/:id', wrap(async (req, res) => (await flowsLib.flows.get(req.params.id)) || notFound(res)));
+app.put('/api/flows/:id', wrap(async (req, res) => (await flowsLib.saveFlow(req.body || {}, req.params.id)) || notFound(res)));
+app.delete('/api/flows/:id', wrap(async (req) => ({ ok: await flowsLib.flows.remove(req.params.id) })));
+app.post('/api/flows/:id/run', wrap(async (req, res) => {
+  if (!(await flowsLib.flows.get(req.params.id))) return notFound(res);
+  const job = startJob('flow', (progress) => flowsLib.runFlow(req.params.id, { onProgress: progress }).then((r) => ({ runId: r.id })));
+  return { jobId: job.id };
+}));
+app.get('/api/runs', wrap(async (req) => (await flowsLib.runs.list({ parent: str(req.query.flowId, 80) })).sort((a, b) => b.runAt.localeCompare(a.runAt))));
+app.get('/api/runs/:id', wrap(async (req, res) => (await flowsLib.runs.get(req.params.id)) || notFound(res)));
+
+// --- Dashboard ---------------------------------------------------------------------------------------
+app.get('/api/projects', wrap(async () => dashboard.projects()));
+app.get('/api/dashboard', wrap(async (req) => dashboard.compute({ project: str(req.query.project, 120), release: str(req.query.release, 120) })));
+app.post('/api/demo', wrap(async () => dashboard.seedDemo()));
+app.delete('/api/demo', wrap(async () => { await dashboard.removeDemo(); return { ok: true }; }));
+
+// PDF del report generato sul server (senza finestra di stampa)
+app.post('/api/pdf', async (req, res) => {
+  try {
+    const b = req.body || {};
+    const pdf = await htmlToPdf(b.html, { lang: b.lang, footer: str(b.footer, 200) });
+    const name = (str(b.filename, 120) || 'report').replace(/[^\w.-]+/g, '-');
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${name}.pdf"`);
+    res.send(pdf);
+  } catch (err) {
+    if (!err.userFacing) console.error('[pdf]', err);
+    res.status(err.userFacing ? 422 : 500).json({ error: 'pdf_fail' });
+  }
+});
+
+app.get('/api/health', (_req, res) => res.json({ ok: true }));
+
+let server = null;
+db.init().then((where) => {
+  server = app.listen(PORT, () => {
+    console.log(`WCAG Checker in ascolto su http://localhost:${PORT} (database: ${where})`);
+  });
+}).catch((err) => {
+  console.error('Impossibile aprire il database:', err.message);
+  process.exit(1);
+});
+
+for (const sig of ['SIGINT', 'SIGTERM']) {
+  process.on(sig, async () => {
+    if (server) server.close();
+    await db.close().catch(() => {});
+    await flowsLib.closeAllSessions();
+    await closeBrowsers();
+    process.exit(0);
+  });
+}
