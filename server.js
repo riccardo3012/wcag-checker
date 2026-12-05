@@ -5,6 +5,7 @@ const express = require('express');
 const db = require('./lib/db');
 const { scan, scanMatrix, VARIANTS } = require('./lib/scanner');
 const { htmlToPdf } = require('./lib/pdf');
+const { sanitizeReport } = require('./lib/report-schema');
 const { closeBrowsers, engineAvailability, ENGINES, DEVICES, pageKey } = require('./lib/browser');
 const { compareReports } = require('./lib/compare');
 const testcases = require('./lib/testcases');
@@ -77,8 +78,7 @@ app.post('/api/matrix', wrap(async (req, res) => {
 
 // --- Archivio scansioni ------------------------------------------------------------------
 app.post('/api/scans', wrap(async (req, res) => {
-  const r = req.body?.report;
-  if (!r || !Array.isArray(r.violations) || typeof r.finalUrl !== 'string') return res.status(400).json({ error: 'bad_report' });
+  const r = sanitizeReport(req.body?.report); // ricostruito con tipi e formati rigidi
   const doc = {
     ...r,
     id: db.newId('scan'),
@@ -94,7 +94,12 @@ app.post('/api/scans', wrap(async (req, res) => {
 }));
 app.get('/api/scans', wrap(async (req) => (await dashboard.scans.list({ project: str(req.query.project, 120), parent: str(req.query.pageKey, 2048) }))
   .sort((a, b) => b.scannedAt.localeCompare(a.scannedAt))));
-app.get('/api/scans/:id', wrap(async (req, res) => (await dashboard.scans.get(req.params.id)) || notFound(res)));
+// Anche in lettura il report passa dalla validazione (protegge i dati salvati con versioni precedenti).
+const cleanSaved = (s) => s && ({
+  ...sanitizeReport(s), id: s.id, name: str(s.name, 120), project: str(s.project, 120), release: str(s.release, 120),
+  notes: str(s.notes, 2000), pageKey: str(s.pageKey, 2048), savedAt: s.savedAt, demo: !!s.demo,
+});
+app.get('/api/scans/:id', wrap(async (req, res) => cleanSaved(await dashboard.scans.get(req.params.id)) || notFound(res)));
 app.patch('/api/scans/:id', wrap(async (req, res) => {
   const s = await dashboard.scans.get(req.params.id);
   if (!s) return notFound(res);
@@ -106,7 +111,7 @@ app.delete('/api/scans/:id', wrap(async (req) => ({ ok: await dashboard.scans.re
 
 // --- Confronto pre/post fix ----------------------------------------------------------------
 app.get('/api/compare', wrap(async (req, res) => {
-  const [a, b] = await Promise.all([dashboard.scans.get(String(req.query.before || '')), dashboard.scans.get(String(req.query.after || ''))]);
+  const [a, b] = (await Promise.all([dashboard.scans.get(String(req.query.before || '')), dashboard.scans.get(String(req.query.after || ''))])).map(cleanSaved);
   if (!a || !b) return notFound(res);
   if (a.pageKey !== b.pageKey) return res.status(422).json({ error: 'different_pages' });
   const [before, after] = a.scannedAt <= b.scannedAt ? [a, b] : [b, a];

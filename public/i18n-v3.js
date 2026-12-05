@@ -19,6 +19,7 @@
     // scansione
     saveScan: 'Salva nell\'archivio', scanName: 'Nome della scansione', savedAs: (n) => `Scansione salvata: ${n}`, scanSaved: 'Scansione salvata nell\'archivio.',
     tabPageTests: 'Casi di test', pageTestsIntro: 'I criteri che uno strumento non può verificare del tutto vanno controllati con casi di test manuali. Qui trovi copertura, risultato automatico e casi di test collegati a questa pagina.',
+    ptScope: (p, r) => `Casi di test di questa pagina (stesso indirizzo, parametri compresi) per progetto «${p || '—'}» e release «${r || '—'}».`,
     ptGenerate: 'Genera casi di test per questa pagina', ptGenerateMissing: 'Genera i casi di test mancanti', ptOpenAll: 'Apri gestione casi di test',
     ptCaption: 'Criteri WCAG 2.1 e casi di test della pagina', ptWhich: 'Quali criteri', ptAll: 'Tutti i 50 criteri A/AA', ptManualOnly: 'Solo quelli verificabili solo a mano',
     ptPartialOnly: 'Solo quelli parzialmente automatici', ptFailing: 'Solo quelli con problemi rilevati', tcCreated: (n) => `${n} casi di test creati.`,
@@ -136,6 +137,7 @@
 
     saveScan: 'Save to archive', scanName: 'Scan name', savedAs: (n) => `Saved scan: ${n}`, scanSaved: 'Scan saved to the archive.',
     tabPageTests: 'Test cases', pageTestsIntro: 'Criteria that a tool cannot fully check need manual test cases. Here you find coverage, automated result and the test cases linked to this page.',
+    ptScope: (p, r) => `Test cases for this page (same address, including parameters) in project “${p || '—'}” and release “${r || '—'}”.`,
     ptGenerate: 'Generate test cases for this page', ptGenerateMissing: 'Generate missing test cases', ptOpenAll: 'Open test case management',
     ptCaption: 'WCAG 2.1 criteria and test cases for this page', ptWhich: 'Which criteria', ptAll: 'All 50 A/AA criteria', ptManualOnly: 'Manual-only criteria',
     ptPartialOnly: 'Partly automated criteria', ptFailing: 'Only criteria with issues found', tcCreated: (n) => `${n} test cases created.`,

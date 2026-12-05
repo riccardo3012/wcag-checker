@@ -29,7 +29,17 @@
   const principleName = (p) => (PRINCIPLES[p] ? `${PRINCIPLES[p].n}. ${PRINCIPLES[p][App.lang]}` : t('bestPractices'));
   const cmpCrit = (a, b) => { const pa = a.split('.').map(Number), pb = b.split('.').map(Number); return pa[0] - pb[0] || pa[1] - pb[1] || pa[2] - pb[2]; };
   const wcagLink = (c) => `https://www.w3.org/WAI/WCAG21/Understanding/${CRITERIA[c] ? CRITERIA[c].slug : ''}.html`;
-  const sameUrl = (a, b) => { try { const x = new URL(a), y = new URL(b); return x.host.replace(/^www\./, '') === y.host.replace(/^www\./, '') && x.pathname.replace(/\/+$/, '') === y.pathname.replace(/\/+$/, ''); } catch { return a === b; } };
+  // Stessa pagina: host (senza www), percorso e parametri dell'URL (in qualsiasi ordine); il frammento # non conta.
+  const pageId = (u) => {
+    try {
+      const x = new URL(u);
+      const q = [...x.searchParams].sort(([a, b], [c, d]) => a.localeCompare(c) || b.localeCompare(d)).map(([k, v]) => `${k}=${v}`).join('&');
+      return `${x.host.replace(/^www\./, '')}${x.pathname.replace(/\/+$/, '')}?${q}`;
+    } catch { return String(u); }
+  };
+  const sameUrl = (a, b) => pageId(a) === pageId(b);
+  // Progetto e release dei casi di test da collegare: quelli del report salvato, altrimenti gli ultimi usati.
+  const testScope = () => (report && (report.project || report.release) ? { project: report.project || '', release: report.release || '' } : App.lastScope());
 
   function showError(code, detail) {
     if (!code) { lastError = null; errorEl.textContent = ''; errorEl.hidden = true; input.setAttribute('aria-invalid', 'false'); return; }
@@ -75,6 +85,9 @@
     report = { incomplete: [], scannedAt: new Date().toISOString(), engine: '', standard: 'WCAG 2.1 A/AA', durationMs: 0, ...data };
     source = src;
     selectedTickets = new Set(report.violations.map((r) => 'rule:' + r.id));
+    pageTests = []; // i casi di test della pagina precedente non devono comparire nel nuovo report
+    ticketEdits = new Map();
+    pageTestsSeq++;
     store.set('wcag-last-report-contrast', report.violations.filter((v) => v.id === 'color-contrast').flatMap((v) => v.nodes.map((n) => ({ selector: n.selector, html: n.html, contrast: n.contrast }))).slice(0, 100));
     reportEl.hidden = false;
     selectTab('tab-issues', false);
@@ -82,11 +95,20 @@
     loadPageTests();
   }
 
+  let pageTestsSeq = 0;
   async function loadPageTests() {
+    const seq = ++pageTestsSeq;
+    const forReport = report;
+    const scope = testScope();
+    let list = [];
     try {
-      const all = await App.api('GET', '/api/testcases');
-      pageTests = all.filter((tc) => tc.url && sameUrl(tc.url, report.finalUrl));
-    } catch { pageTests = []; }
+      const all = await App.api('GET', '/api/testcases?' + new URLSearchParams({ project: scope.project, release: scope.release }));
+      list = all.filter((tc) => tc.url && sameUrl(tc.url, forReport.finalUrl) &&
+        (tc.project || '') === (scope.project || '') && (tc.release || '') === (scope.release || ''));
+    } catch { list = []; }
+    // Nel frattempo è stato aperto un altro report: questa risposta non vale più.
+    if (seq !== pageTestsSeq || forReport !== report) return;
+    pageTests = list;
     for (const tc of pageTests) if (tc.status === 'fail') selectedTickets.add('tc:' + tc.id);
     renderPageTests();
     renderTickets();
@@ -136,7 +158,7 @@
       { cls: '', n: s.incomplete, l: t('sumIncomplete') },
     ];
     $('#summary').innerHTML = cards.map((c) => `<div class="card ${c.cls}"><span class="n">${c.n}</span><span class="l">${esc(c.l)}</span></div>`).join('');
-    $('#page-shot').src = r.pageScreenshot ? `data:image/jpeg;base64,${r.pageScreenshot}` : '';
+    $('#page-shot').src = r.pageScreenshot && /^[A-Za-z0-9+/]+=*$/.test(r.pageScreenshot) ? `data:image/jpeg;base64,${r.pageScreenshot}` : '';
     $('#page-shot').alt = t('pageShotAlt');
     $('#pill-issues').textContent = s.rules;
     $('#btn-save').hidden = !!(source && source.kind === 'archive');
@@ -223,7 +245,7 @@
             <div class="ins-slot"></div>
           </details>
         </div>
-        ${el.screenshot ? `<img src="data:image/jpeg;base64,${el.screenshot}" alt="${esc(t('elementShotAlt'))}" loading="lazy">` : ''}
+        ${el.screenshot && /^[A-Za-z0-9+/]+=*$/.test(el.screenshot) ? `<img src="data:image/jpeg;base64,${el.screenshot}" alt="${esc(t('elementShotAlt'))}" loading="lazy">` : ''}
       </li>`).join('');
     return `<details class="issue ${esc(i.impact)} ${manualItem ? 'incomplete' : ''}">
       <summary>
@@ -280,6 +302,7 @@
         <button type="button" id="pt-generate">${esc(t(pageTests.length ? 'ptGenerateMissing' : 'ptGenerate'))}</button>
         <a class="button secondary" href="#/tests">${esc(t('ptOpenAll'))}</a>
       </div>
+      <p class="hint">${esc(t('ptScope', testScope().project, testScope().release))}</p>
       <div class="table-wrap"><table class="data">
         <caption class="sr">${esc(t('ptCaption'))}</caption>
         <thead><tr><th scope="col">${esc(t('criterion'))}</th><th scope="col">${esc(t('coverage'))}</th><th scope="col">${esc(t('autoResult'))}</th><th scope="col">${esc(t('testCase'))}</th></tr></thead>
@@ -299,7 +322,7 @@
   }
 
   async function generatePageTests() {
-    const v = await App.formDialog({ title: t('ptGenerate'), fields: [...App.scopeFields(), {
+    const v = await App.formDialog({ title: t('ptGenerate'), fields: [...App.scopeFields(testScope()), {
       name: 'which', label: t('ptWhich'), type: 'select', value: 'all',
       options: [{ value: 'all', label: t('ptAll') }, { value: 'manual', label: t('ptManualOnly') }, { value: 'failing', label: t('ptFailing') }],
     }], submitLabel: t('generate') });
@@ -317,7 +340,14 @@
   }
 
   // --- Ticket ------------------------------------------------------------------------------
+  // Modifiche fatte nell'anteprima: valgono anche per gli export multipli e i link GitHub.
+  let ticketEdits = new Map();
   function ticketFor(key) {
+    const tk = buildTicket(key);
+    const ed = tk && ticketEdits.get(key);
+    return ed ? { ...tk, ...ed, edited: true } : tk;
+  }
+  function buildTicket(key) {
     const [kind, id] = key.split(/:(.+)/);
     const scanLine = `${t('tScan')}: ${App.fmtDate(report.scannedAt)} · ${report.engine}`;
     if (kind === 'rule') {
@@ -358,7 +388,7 @@
         `### ${t('tActual')}`, actual, more, '',
         `_${scanLine}_`,
       ].filter((x) => x !== null).join('\n');
-      return { key, summary: t('tTitle', r.criteria[0], tx.title, r.nodes.length), body, impact: r.impact, priority: t('prio_' + r.impact), labels: ['accessibility', 'wcag', ...r.criteria.slice(0, 1).map((c) => 'wcag-' + c)] };
+      return { key, summary: t('tTitle', r.criteria[0], tx.title, r.nodes.length), body, impact: r.impact, priority: t('prio_' + r.impact), labels: r.criteria.length ? ['accessibility', 'wcag', 'wcag-' + r.criteria[0]] : ['accessibility', 'best-practice'] };
     }
     const tc = pageTests.find((x) => x.id === id);
     if (!tc) return null;
@@ -447,9 +477,22 @@
     $('#td-gh').hidden = !gh;
     if (gh) $('#td-gh').href = gh;
   }
-  $('#td-summary').addEventListener('input', updateDialogGh);
-  $('#td-body').addEventListener('input', updateDialogGh);
-  dlg.addEventListener('close', () => { if (dlgOpener && document.contains(dlgOpener)) dlgOpener.focus(); });
+  const saveDialogEdit = () => {
+    if (!dlgTicket) return;
+    const orig = buildTicket(dlgTicket.key);
+    const summary = $('#td-summary').value, body = $('#td-body').value;
+    if (orig && summary === orig.summary && body === orig.body) ticketEdits.delete(dlgTicket.key);
+    else ticketEdits.set(dlgTicket.key, { summary, body });
+    updateDialogGh();
+  };
+  $('#td-summary').addEventListener('input', saveDialogEdit);
+  $('#td-body').addEventListener('input', saveDialogEdit);
+  dlg.addEventListener('close', () => {
+    renderTickets(); // il titolo modificato compare anche nell'elenco
+    const k = dlgTicket && dlgTicket.key;
+    const again = k && $(`#ticket-list [data-ticket="${CSS.escape(k)}"]`);
+    if (again) again.focus(); else if (dlgOpener && document.contains(dlgOpener)) dlgOpener.focus();
+  });
   $('#td-copy').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(`${$('#td-summary').value}\n\n${$('#td-body').value}`); $('#td-status').textContent = t('copied'); }
     catch { $('#td-body').select(); document.execCommand('copy'); $('#td-status').textContent = t('copied'); }

@@ -33,7 +33,7 @@ Con Docker e **PostgreSQL** (app + database già configurati):
 docker compose up -d
 ```
 
-Test automatico rapido: `npm test`.
+Test automatici: `npm test` (pagina con errori noti + test di sicurezza; solo sicurezza: `npm run test:security`).
 
 ## Database
 
@@ -79,6 +79,12 @@ Interfaccia in italiano e inglese (pulsanti IT/EN), utilizzabile da smartphone.
 | `ALLOW_PRIVATE_HOSTS` | 0 | `1` permette localhost e reti interne (sviluppo, intranet, sito demo) |
 | `ENABLE_DEMO_SITE` | 1 | `0` disattiva il sito dimostrativo su `/demo-site/` |
 | `SCAN_PROXY` | – | Proxy in uscita per i browser (usa anche `HTTPS_PROXY`) |
+
+## Sicurezza
+
+- **Rete (SSRF):** con `ALLOW_PRIVATE_HOSTS=0` (predefinito) tutto il traffico dei browser passa da un proxy di controllo interno: per ogni connessione (pagina, redirect, immagini, script, fetch, WebSocket) il nome viene risolto e sono ammessi solo indirizzi pubblici; la connessione va all'indirizzo verificato. WebRTC fuori dal proxy è disattivato. Con un proxy aziendale (`SCAN_PROXY`) il nome verificato viene passato al proxy, che risolve di nuovo: la rete del proxy va protetta a sua volta.
+- **Report salvati:** i report inviati all'archivio vengono ricostruiti con tipi e formati rigidi (anche in lettura), quindi non possono introdurre HTML nell'interfaccia.
+- **Verifiche anti-bot:** la scansione si ferma se il sito mostra una schermata di verifica o un errore HTTP; un CAPTCHA dentro una pagina normale (es. modulo contatti) non blocca la scansione.
 
 ## Note e limiti
 
