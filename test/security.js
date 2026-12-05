@@ -6,7 +6,16 @@ const net = require('net');
 const assert = require('assert');
 const { startGuard, isPrivateIp } = require('../lib/net-guard');
 const { getBrowser, closeBrowsers, assertRealPage, assertPublicUrl } = require('../lib/browser');
+const os = require('os');
+const fs = require('fs');
+const path = require('path');
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'wcag-test-'));
+delete process.env.DATABASE_URL;
 const { sanitizeReport } = require('../lib/report-schema');
+const db = require('../lib/db');
+const testcases = require('../lib/testcases');
+const { newContext } = require('../lib/browser');
+const { analyzePage } = require('../lib/analyze');
 
 let failures = 0;
 async function check(name, fn) {
@@ -92,6 +101,43 @@ function connectVia(guardUrl, target) {
     assert.throws(() => sanitizeReport({ finalUrl: 'javascript:alert(1)', violations: [] }));
   });
 
+  await check('l\'archivio conserva tutte le occorrenze (501 immagini) e rifiuta invece di tagliare', () => {
+    const mk = (n) => ({ finalUrl: 'https://example.org/', violations: [{ id: 'image-alt', impact: 'critical', criteria: ['1.1.1'], nodes: Array.from({ length: n }, (_, i) => ({ selector: `img:nth-of-type(${i + 1})`, target: ['img'], html: '<img>' })) }] });
+    assert.strictEqual(sanitizeReport(mk(501)).violations[0].nodes.length, 501);
+    assert.throws(() => sanitizeReport(mk(20001)), (e) => e.code === 'bad_report');
+  });
+
+  await check('generazione dai criteri violati: lista vuota = nessun caso di test', async () => {
+    await db.init();
+    const none = await testcases.generate({ criteria: [], url: 'https://example.org/', project: 'P', release: 'R' });
+    assert.strictEqual(none.length, 0);
+    const some = await testcases.generate({ criteria: ['1.1.1'], url: 'https://example.org/', project: 'P', release: 'R' });
+    assert.strictEqual(some.length, 1);
+  });
+
+  await check('reflow: overflow solo a 390px = "da verificare", a 320px = violazione 1.4.10', async () => {
+    const html = '<html lang="it"><meta name="viewport" content="width=device-width, initial-scale=1"><title>R</title><style>body{margin:0}.box{width:100%}@media (min-width:340px){.box{width:380px;padding:0 20px}}</style><div class="box">Contenuto</div></html>';
+    const run = async (env) => {
+      const ctx = await newContext(env);
+      const page = await ctx.newPage();
+      await page.setContent(html);
+      const r = await analyzePage(page, { dynamic: true, screenshots: false, pageScreenshot: false });
+      await ctx.close();
+      return { v: r.violations.some((x) => x.id === 'dyn-reflow'), i: r.incomplete.some((x) => x.id === 'dyn-reflow') };
+    };
+    const mobile = await run({ device: 'mobile' });
+    assert.deepStrictEqual(mobile, { v: false, i: true }, 'mobile 390px ' + JSON.stringify(mobile));
+    const z = await run({ device: 'desktop', zoom: 4 });
+    assert.deepStrictEqual(z, { v: false, i: false }, 'zoom 400% (320px) ' + JSON.stringify(z));
+    const bad = html.replace('@media (min-width:340px)', '@media (min-width:1px)');
+    const ctx = await newContext({ device: 'desktop', zoom: 4 });
+    const page = await ctx.newPage();
+    await page.setContent(bad);
+    const r = await analyzePage(page, { dynamic: true, screenshots: false, pageScreenshot: false });
+    await ctx.close();
+    assert.ok(r.violations.some((x) => x.id === 'dyn-reflow'), 'overflow a 320px deve essere una violazione');
+  });
+
   // --- 4. Pagine di verifica anti-bot vs CAPTCHA nel contenuto --------------------
   const browser = await getBrowser('chromium');
   const ctx = await browser.newContext();
@@ -100,6 +146,10 @@ function connectVia(guardUrl, target) {
   const body = '<p>' + 'Testo della pagina contatti. '.repeat(40) + '</p>' + Array.from({ length: 8 }, (_, i) => `<a href="/p${i}">Link ${i}</a>`).join('');
   await check('un modulo con reCAPTCHA (200 OK) NON è un blocco anti-bot', async () => {
     await page.setContent(`<title>Contatti</title>${body}<form><div class="g-recaptcha"></div></form>`);
+    await assertRealPage(page, resp(200));
+  });
+  await check('un modulo di contatto BREVE con reCAPTCHA (200 OK) NON è un blocco', async () => {
+    await page.setContent('<title>Contattaci</title><form><label>Email <input></label><div class="g-recaptcha"></div><button>Invia</button></form>');
     await assertRealPage(page, resp(200));
   });
   await check('la schermata Cloudflare è riconosciuta come blocco', async () => {
@@ -121,7 +171,8 @@ function connectVia(guardUrl, target) {
   await ctx.close();
 
   await closeBrowsers();
+  await db.close();
   internal.close();
-  console.log(failures ? `\n${failures} test non superati.` : '\nTutti i test di sicurezza superati.');
+  console.log(failures ? `\n${failures} test non superati.` : '\nTutti i test di sicurezza e regressione superati.');
   process.exit(failures ? 1 : 0);
 })();

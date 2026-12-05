@@ -193,6 +193,13 @@ app.post('/api/pdf', async (req, res) => {
   }
 });
 
+// Corpo della richiesta troppo grande o non valido: risposta JSON leggibile dall'interfaccia
+app.use((err, req, res, next) => {
+  if (err && err.type === 'entity.too.large') return res.status(413).json({ error: 'too_large' });
+  if (err && err.type === 'entity.parse.failed') return res.status(400).json({ error: 'bad_request' });
+  return next(err);
+});
+
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
 
 let server = null;

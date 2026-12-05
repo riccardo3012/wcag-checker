@@ -90,6 +90,7 @@ Interfaccia in italiano e inglese (pulsanti IT/EN), utilizzabile da smartphone.
 
 - I test automatici trovano circa il 30–40% dei problemi: per la conformità servono i casi di test manuali.
 - I controlli sugli stati dinamici sono euristici: un messaggio senza parole tipiche di errore/stato può sfuggire, e i casi incerti sono segnalati come "da verificare".
+- Reflow (1.4.10): lo scorrimento orizzontale è una violazione solo a 320px CSS (usa zoom 400% nel multi-ambiente); a larghezze maggiori, come lo smartphone a 390px, è segnalato come "da verificare".
 - Il codice corretto è una proposta: i testi tra parentesi quadre sono segnaposto.
 - Risalire a file sorgente e riga (source map / repository) non è ancora implementato.
 - Nessuna autenticazione: chi raggiunge l'app vede e modifica tutti i dati. Per uso in rete metterla dietro un accesso protetto.

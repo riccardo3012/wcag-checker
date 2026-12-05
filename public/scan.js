@@ -331,6 +331,7 @@
     let criteria = Object.keys(CRITERIA);
     if (v.which === 'manual') criteria = criteria.filter((c) => CRITERIA[c].auto === 'manual');
     if (v.which === 'failing') criteria = [...new Set(report.violations.flatMap((r) => r.criteria))].filter((c) => CRITERIA[c]);
+    if (!criteria.length) { App.toast(t('ptNoneFailing')); return; }
     try {
       const created = await App.api('POST', '/api/testcases/generate', { url: report.finalUrl, project: v.project, release: v.release, criteria, lang: App.lang });
       App.toast(t('tcCreated', created.length));
@@ -543,14 +544,21 @@
     const v = await App.formDialog({
       title: t('saveScan'),
       fields: [{ name: 'name', label: t('scanName'), value: `${report.title || report.finalUrl} – ${App.fmtDate(report.scannedAt)}`, required: true },
-        ...App.scopeFields(), { name: 'notes', label: t('notes'), type: 'textarea', hint: t('notesHint') }],
+        ...App.scopeFields(testScope()), { name: 'notes', label: t('notes'), type: 'textarea', hint: t('notesHint') }],
     });
     if (!v) return;
     App.saveScope(v);
     try {
       const saved = await App.api('POST', '/api/scans', { report, ...v });
       source = { kind: 'archive', id: saved.id, label: t('savedAs', saved.name) };
+      // Il report in memoria prende progetto e release del salvataggio: i casi di test
+      // e i ticket della vista corrente devono essere quelli della nuova release.
+      report.id = saved.id; report.name = saved.name;
+      report.project = saved.project || ''; report.release = saved.release || '';
+      pageTests = [];
+      [...selectedTickets].forEach((k) => { if (k.startsWith('tc:')) selectedTickets.delete(k); });
       renderAll();
+      await loadPageTests();
       App.toast(t('scanSaved'));
       App.loadProjects();
     } catch (err) { App.toast(err.message, 'error'); }

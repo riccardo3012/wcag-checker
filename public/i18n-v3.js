@@ -20,6 +20,7 @@
     saveScan: 'Salva nell\'archivio', scanName: 'Nome della scansione', savedAs: (n) => `Scansione salvata: ${n}`, scanSaved: 'Scansione salvata nell\'archivio.',
     tabPageTests: 'Casi di test', pageTestsIntro: 'I criteri che uno strumento non può verificare del tutto vanno controllati con casi di test manuali. Qui trovi copertura, risultato automatico e casi di test collegati a questa pagina.',
     ptScope: (p, r) => `Casi di test di questa pagina (stesso indirizzo, parametri compresi) per progetto «${p || '—'}» e release «${r || '—'}».`,
+    ptNoneFailing: 'Nessun criterio WCAG violato in questa scansione: nessun caso di test da creare.',
     ptGenerate: 'Genera casi di test per questa pagina', ptGenerateMissing: 'Genera i casi di test mancanti', ptOpenAll: 'Apri gestione casi di test',
     ptCaption: 'Criteri WCAG 2.1 e casi di test della pagina', ptWhich: 'Quali criteri', ptAll: 'Tutti i 50 criteri A/AA', ptManualOnly: 'Solo quelli verificabili solo a mano',
     ptPartialOnly: 'Solo quelli parzialmente automatici', ptFailing: 'Solo quelli con problemi rilevati', tcCreated: (n) => `${n} casi di test creati.`,
@@ -115,7 +116,7 @@
     err_matrix_too_big: 'Troppi ambienti selezionati (massimo 40).', err_too_many_sessions: 'Troppe registrazioni aperte: riprova tra poco.',
     err_session_expired: 'La sessione di registrazione è scaduta.', err_bad_action: 'Azione non valida.', err_no_focus: 'Nessun campo attivo: clicca prima su un campo.',
     err_flow_needs_start: 'Il flusso deve iniziare con l\'apertura di una pagina.', err_not_found: 'Elemento non trovato.', err_different_pages: 'Le due scansioni riguardano pagine diverse.',
-    err_unsupported_type: 'Tipo di file non supportato.', err_bad_criterion: 'Criterio WCAG non valido.', err_bad_report: 'Report non valido.',
+    err_unsupported_type: 'Tipo di file non supportato.', err_bad_criterion: 'Criterio WCAG non valido.', err_bad_report: 'Report non valido.', err_too_large: 'Il report è troppo grande per essere salvato.',
     err_selector_not_found: (s) => `Nessun elemento cliccabile trovato per "${s}".`, err_step_failed: 'Step non riuscito.',
   };
 
@@ -138,6 +139,7 @@
     saveScan: 'Save to archive', scanName: 'Scan name', savedAs: (n) => `Saved scan: ${n}`, scanSaved: 'Scan saved to the archive.',
     tabPageTests: 'Test cases', pageTestsIntro: 'Criteria that a tool cannot fully check need manual test cases. Here you find coverage, automated result and the test cases linked to this page.',
     ptScope: (p, r) => `Test cases for this page (same address, including parameters) in project “${p || '—'}” and release “${r || '—'}”.`,
+    ptNoneFailing: 'No WCAG criteria failed in this scan: no test cases to create.',
     ptGenerate: 'Generate test cases for this page', ptGenerateMissing: 'Generate missing test cases', ptOpenAll: 'Open test case management',
     ptCaption: 'WCAG 2.1 criteria and test cases for this page', ptWhich: 'Which criteria', ptAll: 'All 50 A/AA criteria', ptManualOnly: 'Manual-only criteria',
     ptPartialOnly: 'Partly automated criteria', ptFailing: 'Only criteria with issues found', tcCreated: (n) => `${n} test cases created.`,
@@ -226,7 +228,7 @@
     err_matrix_too_big: 'Too many environments selected (max 40).', err_too_many_sessions: 'Too many open recordings: try again shortly.',
     err_session_expired: 'The recording session has expired.', err_bad_action: 'Invalid action.', err_no_focus: 'No focused field: click a field first.',
     err_flow_needs_start: 'A flow must start by opening a page.', err_not_found: 'Not found.', err_different_pages: 'The two scans are of different pages.',
-    err_unsupported_type: 'Unsupported file type.', err_bad_criterion: 'Invalid WCAG criterion.', err_bad_report: 'Invalid report.',
+    err_unsupported_type: 'Unsupported file type.', err_bad_criterion: 'Invalid WCAG criterion.', err_bad_report: 'Invalid report.', err_too_large: 'The report is too large to save.',
     err_selector_not_found: (s) => `No clickable element found for "${s}".`, err_step_failed: 'Step failed.',
   };
 
