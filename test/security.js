@@ -65,6 +65,34 @@ function connectVia(guardUrl, target) {
     }
     assert.strictEqual(internalHits, 0, 'il servizio interno è stato raggiunto');
   });
+  await check('download dei PDF consentiti: i byte passano davvero dal tunnel del proxy', async () => {
+    const { fetchLimited } = require('../lib/fetch-limited');
+    const pdf = Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(300 * 1024, 65)]);
+    const origin = http.createServer((_q, r) => { r.setHeader('content-type', 'application/pdf'); r.end(pdf); });
+    await new Promise((r) => origin.listen(0, '127.0.0.1', r));
+    // proxy di prova: conta i tunnel aperti e i byte ricevuti dal server di origine
+    const seen = { tunnels: 0, bytes: 0 };
+    const proxy = http.createServer((_q, r) => r.writeHead(405).end());
+    proxy.on('connect', (req, client) => {
+      const [h, p] = req.url.split(':');
+      const up = net.connect(Number(p), h, () => {
+        seen.tunnels++;
+        client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+        up.on('data', (d) => { seen.bytes += d.length; });
+        up.pipe(client); client.pipe(up);
+      });
+      up.on('error', () => client.destroy()); client.on('error', () => up.destroy());
+    });
+    await new Promise((r) => proxy.listen(0, '127.0.0.1', r));
+    let direct = 0;
+    origin.on('connection', (sock) => { if (sock.remotePort !== undefined) direct++; });
+    const res = await fetchLimited(`http://127.0.0.1:${origin.address().port}/doc.pdf`, { maxBytes: 1048576, proxyUrl: `http://127.0.0.1:${proxy.address().port}` });
+    assert.strictEqual(res.body.length, pdf.length);
+    assert.strictEqual(seen.tunnels, 1, 'tunnel non usato');
+    assert.ok(seen.bytes >= pdf.length, `dal tunnel solo ${seen.bytes} byte su ${pdf.length}`);
+    assert.strictEqual(direct, 1, `connessioni all'origine: ${direct} (attesa solo quella del proxy)`);
+    origin.close(); proxy.close();
+  });
   await guard.close();
 
   await check('assertPublicUrl rifiuta nomi locali', async () => {

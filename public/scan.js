@@ -124,28 +124,6 @@
     App.reportHooks.forEach((fn) => { try { fn(report); } catch (e) { console.error(e); } });
   }
 
-  // --- Documenti collegati ----------------------------------------------------------------------
-  function renderDocs() {
-    const docs = report.documents || [];
-    $('#docs-box').hidden = !docs.length;
-    if (!docs.length) return;
-    const yn = (v, okWhenTrue = true) => (v === undefined || v === null ? '<span class="muted">—</span>' : (v === okWhenTrue ? `<span class="good-text">${esc(t('yes'))}</span>` : `<span class="bad-text">${esc(t('no'))}</span>`));
-    const name = (u) => { try { return decodeURIComponent(new URL(u).pathname.split('/').pop()) || u; } catch { return u; } };
-    const okN = docs.filter((d) => d.status === 'ok').length;
-    $('#docs-body').innerHTML = `<p class="hint">${esc(t('docsSummary', docs.length, okN))}</p>
-      <div class="table-wrap"><table class="data">
-        <caption class="sr">${esc(t('docsTitle'))}</caption>
-        <thead><tr><th scope="col">${esc(t('docName'))}</th><th scope="col">${esc(t('docPages'))}</th><th scope="col">${esc(t('docTagged'))}</th><th scope="col">${esc(t('docLang'))}</th><th scope="col">${esc(t('docTitleCol'))}</th><th scope="col">${esc(t('docText'))}</th><th scope="col">${esc(t('docResult'))}</th></tr></thead>
-        <tbody>${docs.map((d) => `<tr>
-          <th scope="row"><a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(name(d.url))}</a> <span class="muted small">${esc(d.type.toUpperCase())}${d.size ? ' · ' + (d.size < 1048576 ? Math.max(1, Math.round(d.size / 1024)) + ' KB' : (d.size / 1048576).toFixed(1) + ' MB') : ''}</span></th>
-          <td>${d.pages ? esc(d.pages) : '—'}</td>
-          <td>${d.status === 'ok' ? yn(d.tagged) : '—'}</td>
-          <td>${d.status === 'ok' && !d.encrypted ? (d.lang ? `<code>${esc(d.lang)}</code>` : yn(false)) : '—'}</td>
-          <td>${d.status === 'ok' && !d.encrypted ? (d.title ? esc(d.title) : yn(false)) : '—'}</td>
-          <td>${d.status === 'ok' ? (d.imageOnly ? `<span class="bad-text">${esc(t('docImageOnly'))}</span>` : yn(d.hasText)) + (!d.imageOnly && d.pagesNoText && d.pagesNoText.length ? ` <span class="muted small">${esc(t('docPagesNoText', d.pagesNoText.slice(0, 12).join(', ') + (d.pagesNoText.length > 12 ? '…' : '')))}</span>` : '') : '—'}</td>
-          <td>${esc(t('docStatus_' + (d.status === 'error' ? 'error_' + (d.error || 'download') : d.status)))}</td>
-        </tr>`).join('')}</tbody></table></div>`;
-  }
 
   function summary() {
     const perImpact = { critical: 0, serious: 0, moderate: 0, minor: 0 };
@@ -183,7 +161,8 @@
       `<strong>${esc(r.title || t('untitled'))}</strong><br>` +
       `<a href="${esc(r.finalUrl)}" rel="noopener noreferrer" target="_blank">${esc(r.finalUrl)}</a><br>` +
       `${esc(App.fmtDate(r.scannedAt))} · ${esc(r.standard)} · ${esc(r.engine)}${r.durationMs ? ` · ${(r.durationMs / 1000).toFixed(1)} s` : ''}` +
-      (r.env ? `<br>${esc(t('environment'))}: ${esc(envLabel(r.env))}` : '');
+      (r.env ? `<br>${esc(t('environment'))}: ${esc(envLabel(r.env))}` : '') +
+      `<br><span class="coverage">${esc(t('coverage'))}: ${esc(coverageLine(r))}</span>`;
     const cards = [
       { cls: s.rules ? '' : 'ok', n: s.rules, l: t('sumRules') },
       { cls: '', n: s.criteria, l: t('sumCriteria') },
@@ -204,6 +183,42 @@
     App.reportHooks.forEach((fn) => { try { fn(report); } catch (e) { console.error(e); } });
   }
 
+  // --- Copertura effettiva ---------------------------------------------------------------------
+  const fileOf = (u) => { try { return decodeURIComponent(new URL(u).pathname.split('/').pop()) || u; } catch { return u; } };
+  // Che cosa è stato davvero verificato di un documento collegato
+  function docCoverage(d) {
+    if (!d) return '';
+    if (d.status === 'ok') {
+      if (d.pages && d.pagesChecked && d.pagesChecked < d.pages) return t('covPartial', d.pagesChecked, d.pages) + (d.unreadablePages ? ', ' + t('covUnreadable', d.unreadablePages) : '');
+      if (d.unreadablePages) return t('covUnreadablePages', d.unreadablePages, d.pages || d.unreadablePages);
+      if (d.textComplete === false) return t('covTextUnknown');
+      return d.pages ? t('covFull', d.pages) : t('docStatus_ok');
+    }
+    if (d.status === 'error') return d.httpStatus ? t('covHttp', d.httpStatus) : t('covNot', t('docStatus_error_' + (d.error || 'download')));
+    return t('covNot', t('docStatus_' + d.status));
+  }
+  // Riga di copertura della scansione (report, PDF, CSV, ticket)
+  function coverageLine(r = report) {
+    const p = r.profile;
+    const parts = [];
+    if (p) {
+      parts.push(`WCAG ${p.version} ${p.levels.join('/')}`);
+      if (Array.isArray(p.rules)) parts.push(t('covRules', p.rules.length));
+      parts.push(t('covBp', p.bestPractices ? t('yes') : t('no')));
+    } else parts.push(r.standard, t('covLegacy'));
+    const docs = r.documents || [];
+    if (docs.length) {
+      const ok = docs.filter((d) => d.status === 'ok');
+      const gaps = docs.filter((d) => d.status !== 'ok' || d.unreadablePages || d.textComplete === false || (d.pages && d.pagesChecked && d.pagesChecked < d.pages));
+      parts.push(t('covDocs', ok.length, docs.length) + (gaps.length ? ` (${gaps.slice(0, 6).map((d) => `${fileOf(d.url)}: ${docCoverage(d)}`).join('; ')}${gaps.length > 6 ? '…' : ''})` : ''));
+    } else parts.push(p && p.documents ? t('covNoDocsFound') : t('covNoDocs'));
+    return parts.join(' · ');
+  }
+  App.docCoverage = docCoverage;
+  App.coverageLine = coverageLine;
+  // Copertura del documento a cui si riferisce un elemento (regole sui documenti collegati)
+  const nodeCoverage = (n) => (n && n.detail && n.detail.url ? docCoverage((report.documents || []).find((d) => d.url === n.detail.url)) : '');
+
   // --- Documenti collegati ----------------------------------------------------------------------
   function renderDocs() {
     const docs = report.documents || [];
@@ -215,7 +230,7 @@
     $('#docs-body').innerHTML = `<p class="hint">${esc(t('docsSummary', docs.length, okN))}</p>
       <div class="table-wrap"><table class="data">
         <caption class="sr">${esc(t('docsTitle'))}</caption>
-        <thead><tr><th scope="col">${esc(t('docName'))}</th><th scope="col">${esc(t('docPages'))}</th><th scope="col">${esc(t('docTagged'))}</th><th scope="col">${esc(t('docLang'))}</th><th scope="col">${esc(t('docTitleCol'))}</th><th scope="col">${esc(t('docText'))}</th><th scope="col">${esc(t('docResult'))}</th></tr></thead>
+        <thead><tr><th scope="col">${esc(t('docName'))}</th><th scope="col">${esc(t('docPages'))}</th><th scope="col">${esc(t('docTagged'))}</th><th scope="col">${esc(t('docLang'))}</th><th scope="col">${esc(t('docTitleCol'))}</th><th scope="col">${esc(t('docText'))}</th><th scope="col">${esc(t('docCoverage'))}</th></tr></thead>
         <tbody>${docs.map((d) => `<tr>
           <th scope="row"><a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(name(d.url))}</a> <span class="muted small">${esc(d.type.toUpperCase())}${d.size ? ' · ' + (d.size < 1048576 ? Math.max(1, Math.round(d.size / 1024)) + ' KB' : (d.size / 1048576).toFixed(1) + ' MB') : ''}</span></th>
           <td>${d.pages ? esc(d.pages) : '—'}</td>
@@ -223,7 +238,7 @@
           <td>${d.status === 'ok' && !d.encrypted ? (d.lang ? `<code>${esc(d.lang)}</code>` : yn(false)) : '—'}</td>
           <td>${d.status === 'ok' && !d.encrypted ? (d.title ? esc(d.title) : yn(false)) : '—'}</td>
           <td>${d.status === 'ok' ? (d.imageOnly ? `<span class="bad-text">${esc(t('docImageOnly'))}</span>` : yn(d.hasText)) + (!d.imageOnly && d.pagesNoText && d.pagesNoText.length ? ` <span class="muted small">${esc(t('docPagesNoText', d.pagesNoText.slice(0, 12).join(', ') + (d.pagesNoText.length > 12 ? '…' : '')))}</span>` : '') : '—'}</td>
-          <td>${esc(t('docStatus_' + (d.status === 'error' ? 'error_' + (d.error || 'download') : d.status)))}</td>
+          <td>${esc(docCoverage(d))}</td>
         </tr>`).join('')}</tbody></table></div>`;
   }
 
@@ -410,7 +425,7 @@
   }
   function buildTicket(key) {
     const [kind, id] = key.split(/:(.+)/);
-    const scanLine = `${t('tScan')}: ${App.fmtDate(report.scannedAt)} · ${report.engine}`;
+    const scanLine = `${t('tScan')}: ${App.fmtDate(report.scannedAt)} · ${report.engine}\n${t('coverage')}: ${coverageLine()}`;
     if (kind === 'rule') {
       const r = report.violations.find((x) => x.id === id);
       if (!r) return null;
@@ -640,7 +655,7 @@
     App.download(baseName() + '.json', JSON.stringify(clean, null, 2), 'application/json');
   });
   $('#btn-csv').addEventListener('click', () => {
-    const rows = [[...t('csvHead2'), t('srcFile'), t('srcComponents'), t('level')]];
+    const rows = [[...t('csvHead2'), t('srcFile'), t('srcComponents'), t('level'), t('coverage')]];
     for (const i of [...report.violations, ...report.incomplete]) {
       for (const el of i.nodes) {
         const p = principleOf(i);
@@ -648,7 +663,7 @@
           ruleText(i).title, el.selector, el.inspect ? el.inspect.xpath : '', el.inspect ? el.inspect.accName : '', el.html.replace(/\s+/g, ' '),
           (el.summary && el.summary[App.lang] || '').replace(/\s+/g, ' '), Inspector.fixText(i), (Inspector.generateFix(i, el) || '').replace(/\s+/g, ' '),
           Inspector.sourceLabel(el.source), el.source && el.source.components ? el.source.components.slice().reverse().join(' > ') : '',
-          [...new Set(i.criteria.map((c) => (CRITERIA[c] ? CRITERIA[c].level : '')).filter(Boolean))].join(' ')]);
+          [...new Set(i.criteria.map((c) => (CRITERIA[c] ? CRITERIA[c].level : '')).filter(Boolean))].join(' '), nodeCoverage(el) || coverageLine()]);
       }
     }
     App.download(baseName() + '.csv', App.toCsv(rows), 'text/csv;charset=utf-8');

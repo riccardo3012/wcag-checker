@@ -39,28 +39,59 @@
 
   // Salvataggio: bozza nel browser e, se la scansione è nell'archivio, sul server un criterio alla volta
   // (autore e data li assegna il server; gli esiti salvati da altri restano).
-  const dirty = new Set();
-  function persist(c) {
-    if (c) dirty.add(c);
+  // Ogni modifica resta in coda con il SUO valore finché il server non la conferma: una risposta
+  // arrivata nel frattempo non può cancellarla né sostituirla.
+  const queues = new WeakMap(); // report → Map(criterio → { value, seq })
+  const queue = (r) => { if (!queues.has(r)) queues.set(r, new Map()); return queues.get(r); };
+  let seqN = 0;
+  let flushing = false;
+  let timerReport = null;
+  const copy = (e) => (e ? { ...e } : null);
+  // baseRev: revisione dell'esito su cui l'utente ha lavorato (0 = nessun esito)
+  function persist(c, baseRev) {
+    const pending = queue(report);
+    if (c) {
+      const prev = pending.get(c);
+      pending.set(c, { value: copy(results()[c]), seq: ++seqN, baseRev: prev ? prev.baseRev : (baseRev || 0) });
+    }
     store.set(draftKey(report), report.checklist);
-    if (!report.id || !App.can('editor')) { dirty.clear(); return; }
-    clearTimeout(saveTimer);
+    if (!report.id || !App.can('editor')) { pending.clear(); return; }
     const r = report;
-    saveTimer = setTimeout(() => flush(r), 600);
+    if (saveTimer && timerReport !== r) flush(timerReport);
+    clearTimeout(saveTimer);
+    timerReport = r;
+    saveTimer = setTimeout(() => { saveTimer = null; flush(r); }, 600);
   }
   async function flush(r) {
-    const todo = [...dirty];
-    dirty.clear();
-    for (const c of todo) {
-      const e = (r.checklist || {})[c];
-      try {
-        const out = await App.api('PUT', `/api/scans/${encodeURIComponent(r.id)}/checklist/${encodeURIComponent(c)}`,
-          e ? { s: e.s, note: e.note || '', tc: e.tc } : { s: null });
-        // aggiorna con gli esiti del server (anche quelli dei colleghi), senza toccare le modifiche non ancora inviate
-        for (const k of Object.keys(r.checklist)) if (!(k in out.checklist) && !dirty.has(k)) delete r.checklist[k];
-        for (const [k, v] of Object.entries(out.checklist)) if (!dirty.has(k)) r.checklist[k] = v;
-      } catch (err) { App.toast(err.message, 'error'); }
-    }
+    if (flushing) { setTimeout(() => flush(r), 300); return; }
+    flushing = true;
+    const pending = queue(r);
+    try {
+      while (pending.size) {
+        const [c, item] = pending.entries().next().value;
+        const e = item.value;
+        let out;
+        try {
+          out = await App.api('PUT', `/api/scans/${encodeURIComponent(r.id)}/checklist/${encodeURIComponent(c)}`,
+            e ? { s: e.s, note: e.note || '', tc: e.tc, baseRev: item.baseRev } : { s: null, baseRev: item.baseRev });
+        } catch (err) {
+          if (err.code !== 'checklist_conflict' || !err.data) { App.toast(err.message, 'error'); break; }
+          // un collega ha salvato lo stesso criterio nel frattempo: vale il suo esito
+          pending.delete(c);
+          if (err.data.entry) r.checklist[c] = err.data.entry; else delete r.checklist[c];
+          App.toast(t('gdConflict', c), 'error');
+          if (r === report && current === c) render(true);
+          continue;
+        }
+        // confermata: tolta dalla coda solo se nel frattempo non è stata modificata di nuovo;
+        // altrimenti la modifica successiva parte dalla revisione appena salvata
+        if (pending.get(c) === item) pending.delete(c);
+        else if (pending.has(c)) pending.get(c).baseRev = out.entry ? out.entry.rev || 0 : 0;
+        // esiti del server (anche dei colleghi); i criteri ancora in coda mantengono il valore locale
+        for (const k of Object.keys(r.checklist)) if (!(k in out.checklist) && !pending.has(k)) delete r.checklist[k];
+        for (const [k, v] of Object.entries(out.checklist)) if (!pending.has(k)) r.checklist[k] = v;
+      }
+    } finally { flushing = false; }
     if (r === report) {
       store.set(draftKey(r), r.checklist);
       const c = counts(); // non ridisegna il modulo: l'utente potrebbe stare scrivendo una nota
@@ -161,20 +192,27 @@
 
   function record(c, outcome, note) {
     const res = results();
+    const prev = res[c];
+    const baseRev = prev ? prev.rev || 0 : 0;
     if (!outcome && !note) { delete res[c]; } else {
-      res[c] = { s: outcome || (res[c] && res[c].s) || null, note: note.slice(0, 2000), by: App.user ? App.user.name : '', at: new Date().toISOString() };
+      res[c] = { s: outcome || (prev && prev.s) || null, note: note.slice(0, 2000), by: App.user ? App.user.name : '', at: new Date().toISOString() };
+      if (prev && prev.tc) res[c].tc = prev.tc;
+      if (prev && prev.rev) res[c].rev = prev.rev;
       if (!res[c].s) delete res[c];
     }
-    persist(c);
+    persist(c, baseRev);
   }
   const formValues = () => ({ outcome: (box.querySelector('input[name="gd-o"]:checked') || {}).value || null, note: ($('#gd-note') || {}).value || '' });
-  const saveCurrent = () => { const v = formValues(); if (v.outcome || v.note || results()[current]) record(current, v.outcome, v.note); };
+  // Salva solo se l'utente ha davvero cambiato esito o nota rispetto a quanto mostrato:
+  // spostarsi tra i criteri non deve riscrivere (e firmare) l'esito di un collega.
+  const changed = (c, v) => { const r = results()[c]; return v.outcome !== ((r && r.s) || null) || v.note !== ((r && r.note) || ''); };
+  const saveCurrent = () => { if (!current) return; const v = formValues(); if (changed(current, v)) record(current, v.outcome, v.note); };
 
   box.addEventListener('click', async (e) => {
     const item = e.target.closest('.gd-item');
     if (item) { saveCurrent(); current = item.dataset.c; render(true); return; }
     if (e.target.id === 'gd-prev') { saveCurrent(); current = list[Math.max(0, list.indexOf(current) - 1)]; render(true); }
-    if (e.target.id === 'gd-clear') { delete results()[current]; persist(current); render(true); }
+    if (e.target.id === 'gd-clear') { const p = results()[current]; delete results()[current]; persist(current, p ? p.rev || 0 : 0); render(true); }
     if (e.target.id === 'gd-see-issues') {
       App.selectReportTab('tab-issues');
       const g = document.querySelector('input[name="group"][value="criterion"]');
@@ -211,7 +249,7 @@
         executedAt: new Date().toISOString(), severity: cr.level === 'A' ? 'serious' : 'moderate',
       });
       r.tc = tc.id;
-      persist(current);
+      persist(current, r.rev || 0);
       App.toast(t('gdTcCreated', tc.id));
       App.reloadPageTests();
     } catch (e) { App.toast(e.message, 'error'); } finally { btn.disabled = false; }
@@ -234,6 +272,7 @@
   // Nuovo report (o cambio lingua): ricarica criteri ed esiti
   App.reportHooks.push((r) => {
     if (r !== report) {
+      if (report && queues.has(report) && queue(report).size) { clearTimeout(saveTimer); saveTimer = null; flush(report); }
       report = r;
       current = null;
       filter = 'all';

@@ -97,7 +97,7 @@ Interfaccia in italiano e inglese (pulsanti IT/EN), utilizzabile da smartphone.
 | `SCAN_PROXY` | – | Proxy in uscita per i browser (usa anche `HTTPS_PROXY`) |
 | `MAX_LINKED_DOCS` | 10 | PDF collegati analizzati per scansione (gli altri sono segnalati da verificare) |
 | `MAX_LINKED_DOC_MB` | 20 | Dimensione massima di un PDF collegato da analizzare (il download si interrompe appena la supera) |
-| `MAX_PDF_TEXT_PAGES` | 50 | Pagine di ogni PDF in cui si cerca testo estraibile |
+| `MAX_PDF_TEXT_PAGES` | 50 | Pagine di ogni PDF in cui si cerca testo estraibile (oltre: lettura parziale, nessun giudizio sull'intero documento) |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | – | Se non ci sono utenti, crea all'avvio questo amministratore (invece del codice di configurazione) |
 | `SETUP_CODE` | casuale | Codice di configurazione fisso per il primo avvio |
 | `SESSION_DAYS` | 7 | Durata della sessione senza attività (giorni) |

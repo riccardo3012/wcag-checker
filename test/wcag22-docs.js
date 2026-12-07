@@ -43,7 +43,11 @@ async function makePdfs() {
   const mixed = await PDFDocument.create();
   mixed.addPage().drawText('Introduzione', { font: await mixed.embedFont(StandardFonts.Helvetica), x: 50, y: 700 });
   mixed.addPage().drawImage(await mixed.embedPng(PNG), { x: 0, y: 0, width: 500, height: 700 });
-  return { plain: Buffer.from(await plain.save()), tagged: Buffer.from(await tagged.save()), scanned: Buffer.from(await scanned.save()),
+  const long = await PDFDocument.create();
+  const img = await long.embedPng(PNG);
+  for (let i = 0; i < 50; i++) long.addPage().drawImage(img, { x: 0, y: 0, width: 500, height: 700 });
+  long.addPage().drawText('Testo a pagina 51', { font: await long.embedFont(StandardFonts.Helvetica), x: 50, y: 700 });
+  return { long: Buffer.from(await long.save()), plain: Buffer.from(await plain.save()), tagged: Buffer.from(await tagged.save()), scanned: Buffer.from(await scanned.save()),
     fontOnly: Buffer.from(await fontOnly.save()), mixed: Buffer.from(await mixed.save()) };
 }
 
@@ -77,14 +81,20 @@ const HTML = `<!doctype html>
   </ul>
   <label for="sel">Ordina</label> <select id="sel"><option>Data</option><option>Nome</option></select>
   <a href="/doc/enorme.pdf" class="tiny-link" style="font-size:10px">Archivio</a>
+  <p><a href="/doc/altrove.pdf">Allegato su altro dominio</a></p>
 </main>
 </body></html>`;
 
 (async () => {
   const pdfs = await makePdfs();
   const big = { sent: 0, closed: false };
+  const net = { fail503: false, cookieAt: {} };
   const srv = http.createServer((q, r) => {
     const files = { '/doc/relazione.pdf': pdfs.plain, '/doc/bilancio.pdf': pdfs.tagged, '/doc/modulo.pdf': pdfs.scanned };
+    net.cookieAt[q.headers.host + q.url] = q.headers.cookie || '';
+    if (q.url === '/doc/modulo.pdf' && net.fail503) { r.statusCode = 503; return r.end('busy'); }
+    if (q.url === '/doc/altrove.pdf') { r.statusCode = 302; r.setHeader('location', `http://localhost:${srv.address().port}/doc/esterno.pdf`); return r.end(); }
+    if (q.url === '/doc/esterno.pdf') { r.setHeader('content-type', 'application/pdf'); return r.end(pdfs.plain); }
     if (files[q.url]) { r.setHeader('content-type', 'application/pdf'); return r.end(files[q.url]); }
     if (q.url === '/doc/enorme.pdf') { // 50 MB senza content-length: il download deve fermarsi al limite
       r.setHeader('content-type', 'application/pdf');
@@ -103,6 +113,7 @@ const HTML = `<!doctype html>
     }
     if (q.url === '/doc/regolamento.docx') { r.setHeader('content-type', 'application/octet-stream'); return r.end('PK'); }
     r.setHeader('content-type', 'text/html');
+    r.setHeader('set-cookie', 'sessione=segreta; Path=/');
     return r.end(HTML);
   });
   await new Promise((res) => srv.listen(0, '127.0.0.1', res));
@@ -123,6 +134,20 @@ const HTML = `<!doctype html>
   await check('PDF: testo estraibile pagina per pagina', async () => {
     const m = await analyzePdf(pdfs.mixed);
     assert.deepStrictEqual([m.hasText, m.imageOnly, m.partlyImage, m.pagesNoText, m.pagesChecked], [true, false, true, [2], 2]);
+  });
+  await check('PDF letto in parte (50 pagine su 51): nessun giudizio "solo immagini" sull\'intero documento', async () => {
+    const l = await analyzePdf(pdfs.long);
+    assert.deepStrictEqual([l.pages, l.pagesChecked, l.textComplete, l.imageOnly, l.partlyImage, l.hasText], [51, 50, false, false, true, null]);
+    assert.strictEqual(l.pagesNoText.length, 50);
+  });
+  await check('PDF con una pagina non leggibile: testo non verificato per intero', async () => {
+    const d = await PDFDocument.create();
+    const pg = d.addPage();
+    const bad = d.context.flateStream('x');
+    bad.dict.set(PDFName.of('Filter'), PDFName.of('JBIG2Decode')); // filtro non supportato per un flusso di contenuto
+    pg.node.set(PDFName.of('Contents'), d.context.register(bad));
+    const u = await analyzePdf(Buffer.from(await d.save()));
+    assert.deepStrictEqual([u.pages, u.unreadablePages, u.textComplete, u.imageOnly, u.hasText], [1, 1, false, false, null]);
   });
   await check('PDF: lettura del flusso di contenuto (stringhe, array, immagini inline)', () => {
     const { scanContent } = require('../lib/pdf-text');
@@ -163,15 +188,45 @@ const HTML = `<!doctype html>
   });
   await check('2.5.7 elemento trascinabile da verificare', () => assert.ok(ids(r.incomplete).has('wcag22-dragging')));
   await check('PDF collegati: problemi segnalati sui link giusti', () => {
-    const on = (id) => (rule(id) ? rule(id).nodes.map((n) => (/href="([^"]+)"/.exec(n.html) || [])[1]) : []);
+    const on = (id) => (rule(id) ? rule(id).nodes.map((n) => (/href="([^"]+)"/.exec(n.html) || [])[1]).filter((h) => h !== '/doc/altrove.pdf') : []);
     assert.deepStrictEqual(on('pdf-untagged').sort(), ['/doc/modulo.pdf', '/doc/relazione.pdf']);
     assert.deepStrictEqual(on('pdf-no-lang').sort(), ['/doc/modulo.pdf', '/doc/relazione.pdf']);
     assert.deepStrictEqual(on('pdf-no-title'), ['/doc/relazione.pdf']);
     assert.deepStrictEqual(on('pdf-image-only'), ['/doc/modulo.pdf']);
     assert.deepStrictEqual(on('pdf-title-hidden'), ['/doc/modulo.pdf']);
     assert.deepStrictEqual(on('doc-manual-check').sort(), ['/doc/enorme.pdf', '/doc/regolamento.docx']);
-    assert.strictEqual(r.documents.length, 5);
+    assert.strictEqual(r.documents.length, 6);
     assert.ok(r.documents.find((d) => /bilancio/.test(d.url)).tagged);
+  });
+  await check('cookie del sito: inviati al PDF dello stesso dominio, NON dopo un redirect verso un altro dominio', () => {
+    const port = srv.address().port;
+    assert.match(net.cookieAt[`127.0.0.1:${port}/doc/relazione.pdf`], /sessione=segreta/);
+    assert.match(net.cookieAt[`127.0.0.1:${port}/doc/altrove.pdf`], /sessione=segreta/);
+    assert.strictEqual(net.cookieAt[`localhost:${port}/doc/esterno.pdf`], '', 'cookie inviati a un altro dominio');
+  });
+  await check('confronto: PDF irraggiungibile (HTTP 503) = "non verificato", non risolto', async () => {
+    const { compareReports } = require('../lib/compare');
+    net.fail503 = true;
+    const r2 = await scan(url, { version: '2.2', documents: true, wcag22Checks: true });
+    net.fail503 = false;
+    const d = r2.documents.find((x) => /modulo/.test(x.url));
+    assert.deepStrictEqual([d.status, d.httpStatus], ['error', 503]);
+    const a = sanitizeReport(JSON.parse(JSON.stringify(r)));
+    const b = sanitizeReport(JSON.parse(JSON.stringify(r2)));
+    assert.strictEqual(b.documents.find((x) => /modulo/.test(x.url)).httpStatus, 503);
+    const c = compareReports(a, b);
+    const img = c.rules.find((x) => x.id === 'pdf-image-only');
+    assert.strictEqual(img.status, 'not_verified');
+    assert.strictEqual(img.fixed.length, 0);
+    assert.deepStrictEqual([img.unverified[0].side, img.unverified[0].httpStatus], ['after', 503]);
+    // pdf-untagged: relazione ancora presente, modulo non verificabile → non "migliorata"
+    const unt = c.rules.find((x) => x.id === 'pdf-untagged');
+    assert.strictEqual(unt.status, 'unchanged');
+    assert.strictEqual(unt.unverified.length, 1);
+    assert.ok(!c.rules.some((x) => x.status === 'fixed' || x.status === 'improved'), c.rules.filter((x) => ['fixed', 'improved'].includes(x.status)).map((x) => x.id).join());
+    // al contrario: prima 503, poi analizzato → il problema non è "nuovo"
+    const back = compareReports(b, a);
+    assert.strictEqual(back.rules.find((x) => x.id === 'pdf-image-only').status, 'not_verified');
   });
   await check('PDF troppo grande: download interrotto al limite, non dopo', async () => {
     const d = r.documents.find((x) => /enorme/.test(x.url));
@@ -183,7 +238,7 @@ const HTML = `<!doctype html>
   });
   await check('report salvato: documenti e regole 2.2 conservati', () => {
     const s = sanitizeReport(JSON.parse(JSON.stringify(r)));
-    assert.strictEqual(s.documents.length, 5);
+    assert.strictEqual(s.documents.length, 6);
     assert.ok(s.profile && s.profile.documents && s.profile.rules.includes('pdf-untagged') && s.profile.rules.includes('color-contrast'));
     assert.ok(s.violations.some((v) => v.id === 'wcag22-focus-obscured' && v.criteria[0] === '2.4.11'));
   });
@@ -232,6 +287,41 @@ const HTML = `<!doctype html>
     const fixedAfter = JSON.parse(JSON.stringify(noAaa));
     fixedAfter.violations = fixedAfter.violations.filter((x) => x.id !== 'target-size');
     assert.strictEqual(compareReports(noAaa, fixedAfter).rules.find((x) => x.id === 'target-size').status, 'fixed');
+  });
+  await check('confronto: occorrenza passata a "da verificare", pagina PDF illeggibile, link riordinati, URL lunghi', () => {
+    const { compareReports } = require('../lib/compare');
+    const mk = (violations, incomplete = [], documents = []) => sanitizeReport({ finalUrl: 'https://esempio.it/', standard: 'WCAG 2.2 A/AA/AAA', violations, incomplete, documents,
+      scannedAt: new Date().toISOString(), profile: { version: '2.2', levels: ['A', 'AA', 'AAA'], documents: true, rules: ['aaa-target-size', 'pdf-image-only', 'pdf-untagged'] } });
+    const rule = (id, kind, nodes) => ({ id, kind, impact: 'minor', criteria: [id === 'aaa-target-size' ? '2.5.5' : '1.1.1'], text: { en: { title: id } }, nodes });
+    const sel = { selector: '#sel', html: '<select id="sel">', detail: { width: '60', height: '20' } };
+    // 1. <select> da violazione a "da verificare": non risolto
+    const c1 = compareReports(mk([rule('aaa-target-size', 'violation', [sel])]), mk([], [rule('aaa-target-size', 'incomplete', [{ ...sel, detail: { ...sel.detail, exception: 'native' } }])]));
+    const r1 = c1.rules.find((x) => x.id === 'aaa-target-size');
+    assert.deepStrictEqual([r1.status, r1.fixed.length, r1.unverified[0].reason, r1.unverified[0].side], ['not_verified', 0, 'incomplete', 'after']);
+    assert.strictEqual(c1.totals.fixedElements, 0);
+    // 2. pagina illeggibile nella seconda scansione: il ticket "solo immagini" resta aperto
+    const A = 'https://esempio.it/doc/a.pdf';
+    const B = 'https://esempio.it/doc/b.pdf';
+    const link = (sel2, url) => ({ selector: sel2, html: `<a href="${url}">`, detail: { url, file: url.split('/').pop() } });
+    const okDoc = (url, extra = {}) => ({ url, type: 'pdf', status: 'ok', links: 1, pages: 1, pagesChecked: 1, textComplete: true, ...extra });
+    const c2 = compareReports(mk([rule('pdf-image-only', 'violation', [link('li:nth-child(1) > a', A)])], [], [okDoc(A)]),
+      mk([], [], [okDoc(A, { unreadablePages: 1, textComplete: false })]));
+    const r2 = c2.rules.find((x) => x.id === 'pdf-image-only');
+    assert.deepStrictEqual([r2.status, r2.unverified[0].reason], ['not_verified', 'unreadable']);
+    // 3. link riordinati: A irraggiungibile (503), B ha acquisito il difetto
+    const before = mk([rule('pdf-image-only', 'violation', [link('li:nth-child(1) > a', A)])], [], [okDoc(A), okDoc(B)]);
+    const after = mk([rule('pdf-image-only', 'violation', [link('li:nth-child(1) > a', B)])], [], [{ url: A, type: 'pdf', status: 'error', error: 'download', httpStatus: 503, links: 1 }, okDoc(B)]);
+    const r3 = compareReports(before, after).rules.find((x) => x.id === 'pdf-image-only');
+    assert.notStrictEqual(r3.status, 'unchanged');
+    assert.strictEqual(r3.added.length, 1, 'B deve risultare nuovo');
+    assert.deepStrictEqual([r3.unverified.length, r3.unverified[0].httpStatus], [1, 503]);
+    // 4. URL lunghi conservati per intero
+    const L = 'https://esempio.it/archivio/' + 'cartella-molto-lunga/'.repeat(20) + 'documento.pdf';
+    assert.ok(L.length > 400);
+    const c4 = compareReports(mk([rule('pdf-image-only', 'violation', [link('#l', L)])], [], [okDoc(L)]), mk([], [], [okDoc(L)]));
+    const r4 = c4.rules.find((x) => x.id === 'pdf-image-only');
+    assert.deepStrictEqual([r4.status, r4.fixed.length, r4.unverified.length], ['fixed', 1, 0]);
+    assert.strictEqual(mk([rule('pdf-image-only', 'violation', [link('#l', L)])]).violations[0].nodes[0].detail.url, L);
   });
   await check('solo livello A: nessun criterio AA o AAA', async () => {
     const a = await scan(url, { version: '2.2', levels: ['A'], wcag22Checks: true, documents: true });

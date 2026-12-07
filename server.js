@@ -5,7 +5,7 @@ const express = require('express');
 const db = require('./lib/db');
 const { scan, scanMatrix, VARIANTS } = require('./lib/scanner');
 const { htmlToPdf } = require('./lib/pdf');
-const { sanitizeReport, sanitizeChecklist } = require('./lib/report-schema');
+const { sanitizeReport, sanitizeChecklist, reportVersion, catalog } = require('./lib/report-schema');
 const { closeBrowsers, engineAvailability, ENGINES, DEVICES, pageKey } = require('./lib/browser');
 const { compareReports } = require('./lib/compare');
 const testcases = require('./lib/testcases');
@@ -161,7 +161,11 @@ app.post('/api/scans', wrap(async (req, res) => {
     savedBy: req.user.name,
   };
   // Esiti della verifica guidata compilati prima di salvare: firmati da chi salva, con la data del server
-  if (doc.checklist) for (const e of Object.values(doc.checklist)) { e.by = req.user.name; e.at = doc.savedAt; }
+  if (doc.checklist) {
+    let seq = 0;
+    for (const e of Object.values(doc.checklist)) { e.by = req.user.name; e.at = doc.savedAt; e.rev = ++seq; }
+    doc.checklistSeq = seq;
+  }
   await dashboard.scans.put(doc);
   return dashboard.scanSummary(doc);
 }));
@@ -200,10 +204,20 @@ app.put('/api/scans/:id/checklist/:criterion', wrap(async (req, res) => {
   return withScanLock(req.params.id, async () => {
     const s = await dashboard.scans.get(req.params.id);
     if (!s) return notFound(res);
-    const list = sanitizeChecklist(s.checklist);
+    const version = reportVersion(s);
+    if (!catalog(version).has(c)) return res.status(400).json({ error: 'bad_criterion' });
+    const list = sanitizeChecklist(s.checklist, version);
+    // Revisione dell'esito: chi modifica indica la revisione su cui ha lavorato (baseRev).
+    // Se nel frattempo un collega ha salvato lo stesso criterio la modifica viene rifiutata (409).
+    const curRev = list[c] ? list[c].rev || 0 : 0;
+    if (b.baseRev !== undefined && b.baseRev !== null && Number(b.baseRev) !== curRev) {
+      return res.status(409).json({ error: 'checklist_conflict', criterion: c, entry: list[c] || null, checklist: list });
+    }
+    const seq = Math.max(Number.isInteger(s.checklistSeq) ? s.checklistSeq : 0, ...Object.values(list).map((e) => e.rev || 0)) + 1;
+    s.checklistSeq = seq;
     if (clear) delete list[c];
     else {
-      const entry = { s: b.s, note: str(b.note, 2000), by: req.user.name, at: new Date().toISOString() };
+      const entry = { s: b.s, note: str(b.note, 2000), by: req.user.name, at: new Date().toISOString(), rev: seq };
       const tc = b.tc === undefined ? list[c] && list[c].tc : b.tc;
       if (typeof tc === 'string' && /^TC-\d{1,8}$/.test(tc)) entry.tc = tc;
       list[c] = entry;
@@ -221,7 +235,8 @@ app.get('/api/compare', wrap(async (req, res) => {
   if (!a || !b) return notFound(res);
   if (a.pageKey !== b.pageKey) return res.status(422).json({ error: 'different_pages' });
   const [before, after] = a.scannedAt <= b.scannedAt ? [a, b] : [b, a];
-  const strip = (s) => ({ id: s.id, name: s.name, scannedAt: s.scannedAt, finalUrl: s.finalUrl, release: s.release, project: s.project, pageScreenshot: s.pageScreenshot });
+  const strip = (s) => ({ id: s.id, name: s.name, scannedAt: s.scannedAt, finalUrl: s.finalUrl, release: s.release, project: s.project, pageScreenshot: s.pageScreenshot,
+    standard: s.standard, profile: s.profile, documents: s.documents });
   return { before: strip(before), after: strip(after), ...compareReports(before, after) };
 }));
 

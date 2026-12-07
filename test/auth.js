@@ -129,6 +129,47 @@ const freePort = () => new Promise((r) => { const s = net.createServer().listen(
     cl = (await call('GET', '/api/scans/' + id, { cookie: editor })).data.checklist;
     assert.deepStrictEqual(Object.keys(cl).sort(), ['1.1.1', '2.4.7']);
   });
+  await check('verifica guidata: revisione dell\'esito, una modifica basata su una versione vecchia viene rifiutata', async () => {
+    const report = { finalUrl: 'https://esempio.it/rev', title: 'Rev', violations: [], incomplete: [], scannedAt: new Date().toISOString() };
+    const id = (await call('POST', '/api/scans', { cookie: editor, body: { report, name: 'Rev' } })).data.id;
+    const put = (cookie, body) => call('PUT', `/api/scans/${id}/checklist/1.3.1`, { cookie, body });
+    const first = await put(editor, { s: 'pass', note: '', baseRev: 0 });
+    assert.strictEqual(first.status, 200);
+    const r0 = first.data.entry.rev;
+    // il collega segna "fallito" partendo dalla stessa revisione
+    const mate = await put(admin, { s: 'fail', note: 'manca la struttura', baseRev: r0 });
+    assert.strictEqual(mate.status, 200);
+    assert.ok(mate.data.entry.rev > r0);
+    // il primo browser, ancora sulla revisione vecchia, prova a riscrivere: rifiutato, resta l'esito del collega
+    const stale = await put(editor, { s: 'pass', note: '', baseRev: r0 });
+    assert.strictEqual(stale.status, 409);
+    assert.strictEqual(stale.data.entry.s, 'fail');
+    const cl = (await call('GET', '/api/scans/' + id, { cookie: editor })).data.checklist['1.3.1'];
+    assert.deepStrictEqual([cl.s, cl.note, cl.by], ['fail', 'manca la struttura', 'Ric']);
+    // cancellazione con revisione vecchia: rifiutata; con quella giusta: accettata
+    assert.strictEqual((await put(editor, { s: null, baseRev: r0 })).status, 409);
+    assert.strictEqual((await put(editor, { s: null, baseRev: cl.rev })).status, 200);
+    // ricreato dopo la cancellazione: chi aveva la revisione cancellata non lo sovrascrive
+    const again = await put(admin, { s: 'na', note: '', baseRev: 0 });
+    assert.strictEqual(again.status, 200);
+    assert.strictEqual((await put(editor, { s: 'pass', baseRev: cl.rev })).status, 409);
+  });
+  await check('verifica guidata: una checklist completa WCAG 2.2 (A, AA, AAA) conserva tutti gli 86 esiti', async () => {
+    require('../public/wcag-data.js');
+    const all = globalThis.WCAG_DATA.criteriaFor('2.2', ['A', 'AA', 'AAA']);
+    assert.strictEqual(all.length, 86);
+    const checklist = Object.fromEntries(all.map((c) => [c, { s: 'pass', note: '' }]));
+    checklist['9.9.9'] = { s: 'pass' }; // fuori catalogo: scartato
+    checklist['4.1.1'] = { s: 'pass' }; // obsoleto in 2.2: scartato
+    const report = { finalUrl: 'https://esempio.it/tutto', title: 'Tutto', standard: 'WCAG 2.2 A/AA/AAA', violations: [], incomplete: [],
+      scannedAt: new Date().toISOString(), profile: { version: '2.2', levels: ['A', 'AA', 'AAA'] }, checklist };
+    const saved = await call('POST', '/api/scans', { cookie: editor, body: { report, name: 'Completa' } });
+    const cl = (await call('GET', '/api/scans/' + saved.data.id, { cookie: editor })).data.checklist;
+    assert.strictEqual(Object.keys(cl).length, 86);
+    assert.ok(!cl['9.9.9'] && !cl['4.1.1']);
+    assert.strictEqual((await call('PUT', `/api/scans/${saved.data.id}/checklist/4.1.1`, { cookie: editor, body: { s: 'pass' } })).status, 400);
+    assert.strictEqual((await call('PUT', `/api/scans/${saved.data.id}/checklist/2.5.5`, { cookie: editor, body: { s: 'fail' } })).status, 200);
+  });
   await check('richieste da un altro sito (CSRF) rifiutate', async () => {
     const r = await call('POST', '/api/testcases', { cookie: editor, headers: { origin: 'https://sito-malevolo.example' }, body: { criterion: '1.1.1', title: 'x' } });
     assert.strictEqual(r.status, 403);
