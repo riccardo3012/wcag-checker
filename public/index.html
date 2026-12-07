@@ -21,7 +21,12 @@
         <a href="#/matrix" data-view="matrix" data-i18n="navMatrix">Multi-ambiente</a>
         <a href="#/contrast" data-view="contrast" data-i18n="navContrast">Contrasto</a>
         <a href="#/dashboard" data-view="dashboard" data-i18n="navDashboard">Dashboard</a>
+        <a href="#/users" data-view="users" data-i18n="navUsers" class="admin-only">Utenti</a>
       </nav>
+      <div class="user-box" id="user-box" hidden>
+        <a href="#/account" id="user-link" data-view="account"></a>
+        <button type="button" class="secondary small" id="logout-btn" data-i18n="logout">Esci</button>
+      </div>
       <div class="lang" role="group" aria-label="Lingua / Language">
         <button type="button" class="lang-btn" data-lang="it" aria-pressed="true" lang="it">IT<span class="sr"> – Italiano</span></button>
         <button type="button" class="lang-btn" data-lang="en" aria-pressed="false" lang="en">EN<span class="sr"> – English</span></button>
@@ -30,6 +35,19 @@
   </header>
 
   <main id="main" class="wrap">
+    <!-- ===================== ACCESSO ===================== -->
+    <section id="auth-screen" class="auth-screen" hidden aria-labelledby="auth-title">
+      <div class="card-box auth-box">
+        <h1 id="auth-title" tabindex="-1"></h1>
+        <p id="auth-intro"></p>
+        <form id="auth-form" novalidate>
+          <div id="auth-fields"></div>
+          <p id="auth-error" class="error" role="alert" hidden></p>
+          <button type="submit" id="auth-submit"></button>
+        </form>
+      </div>
+    </section>
+
     <!-- ===================== SCANSIONE ===================== -->
     <section class="view" id="view-scan" aria-labelledby="scan-title">
       <div class="scan-box">
@@ -46,6 +64,23 @@
             <input type="checkbox" id="bp" name="bp">
             <label for="bp" data-i18n="bpLabel">Includi anche le buone pratiche (non obbligatorie per WCAG)</label>
           </p>
+          <div class="scan-opts">
+            <label for="wcag-ver" data-i18n="wcagVersion">Standard</label>
+            <select id="wcag-ver" aria-describedby="wcag-ver-h">
+              <option value="2.2" data-i18n="ver22">WCAG 2.2 A/AA (consigliato)</option>
+              <option value="2.1" data-i18n="ver21">WCAG 2.1 A/AA (EN 301 549, linee guida AgID)</option>
+            </select>
+            <p id="wcag-ver-h" class="hint" data-i18n="wcagVersionHint">WCAG 2.2 aggiunge 6 criteri (focus non oscurato, trascinamento, dimensione dei bersagli, aiuto coerente, inserimento ridondante, autenticazione accessibile).</p>
+          </div>
+          <p class="check">
+            <input type="checkbox" id="scan-docs" name="scan-docs" checked>
+            <label for="scan-docs" data-i18n="docsLabel">Controlla anche i PDF e i documenti collegati alla pagina</label>
+          </p>
+          <p class="check">
+            <input type="checkbox" id="src-trace" name="src-trace" checked aria-describedby="src-trace-h">
+            <label for="src-trace" data-i18n="srcTraceLabel">Risali al codice sorgente (file, componente e riga)</label>
+          </p>
+          <p id="src-trace-h" class="hint" data-i18n="srcTraceHint">Usa l'HTML del server, le source map pubblicate e le informazioni di sviluppo dei framework (React, Vue, Svelte, Angular).</p>
           <p id="url-error" class="error" role="alert" hidden></p>
         </form>
       </div>
@@ -60,7 +95,7 @@
             <p class="meta" id="report-meta"></p>
           </div>
           <div class="actions">
-            <button type="button" id="btn-save" data-i18n="saveScan">Salva nell'archivio</button>
+            <button type="button" id="btn-save" class="ro-hide" data-i18n="saveScan">Salva nell'archivio</button>
             <button type="button" class="secondary" id="btn-pdf" data-i18n="downloadPdf">Scarica PDF</button>
             <button type="button" class="secondary" id="btn-print" data-i18n="print">Stampa</button>
             <button type="button" class="secondary" id="btn-json">JSON</button>
@@ -87,11 +122,17 @@
           </figure>
         </div>
 
+        <section id="docs-box" class="card-box docs-box" hidden aria-labelledby="docs-title">
+          <h3 id="docs-title" data-i18n="docsTitle">Documenti collegati</h3>
+          <div id="docs-body"></div>
+        </section>
+
         <div class="notice" data-i18n-html="notice"></div>
 
         <div class="tabs" role="tablist" aria-labelledby="report-title">
           <button type="button" role="tab" id="tab-issues" aria-controls="panel-issues" aria-selected="true"><span data-i18n="tabIssues">Problemi rilevati</span> <span class="pill" id="pill-issues"></span></button>
           <button type="button" role="tab" id="tab-manual" aria-controls="panel-manual" aria-selected="false" tabindex="-1"><span data-i18n="tabPageTests">Casi di test</span> <span class="pill" id="pill-manual"></span></button>
+          <button type="button" role="tab" id="tab-guided" aria-controls="panel-guided" aria-selected="false" tabindex="-1"><span data-i18n="tabGuided">Verifica guidata</span> <span class="pill" id="pill-guided"></span></button>
           <button type="button" role="tab" id="tab-tickets" aria-controls="panel-tickets" aria-selected="false" tabindex="-1"><span data-i18n="tabTickets">Ticket bug</span> <span class="pill" id="pill-tickets"></span></button>
         </div>
 
@@ -123,12 +164,20 @@
           <div id="page-tests"></div>
         </div>
 
+        <div role="tabpanel" id="panel-guided" aria-labelledby="tab-guided" class="panel" hidden>
+          <p data-i18n="guidedIntro">Verifica a mano, uno alla volta, i criteri che lo strumento non può controllare del tutto. Per ogni criterio trovi i passi da seguire e il risultato automatico su questa pagina; gli esiti si salvano con la scansione nell'archivio.</p>
+          <div id="guided"></div>
+        </div>
+
         <div role="tabpanel" id="panel-tickets" aria-labelledby="tab-tickets" class="panel" hidden>
           <p data-i18n="ticketsIntro">Crea un ticket di bug per ogni problema da assegnare al team.</p>
           <div class="ticket-settings">
             <label for="gh-repo" data-i18n="ghRepo">Repository GitHub (facoltativo)</label>
             <input id="gh-repo" type="text" placeholder="organizzazione/repository" data-i18n-ph="ghRepoPh" aria-describedby="gh-hint" autocomplete="off" spellcheck="false">
             <p id="gh-hint" class="hint" data-i18n="ghHint">Se lo indichi, ogni ticket avrà un pulsante per aprire la issue già compilata su GitHub.</p>
+            <label for="src-base" data-i18n="srcBase">Indirizzo dei file nel repository (facoltativo)</label>
+            <input id="src-base" type="url" placeholder="https://github.com/organizzazione/repository/blob/main/" aria-describedby="src-base-h" autocomplete="off" spellcheck="false">
+            <p id="src-base-h" class="hint" data-i18n="srcBaseHint">Se lo indichi, i file sorgente nei ticket e nel Code Inspector diventano link alla riga nel repository.</p>
           </div>
           <div class="toolbar">
             <button type="button" class="secondary" id="tk-all" data-i18n="selectAll">Seleziona tutti</button>
@@ -147,6 +196,20 @@
           <img id="page-shot" alt="">
         </details>
       </section>
+    </section>
+
+    <!-- ===================== ACCOUNT ===================== -->
+    <section class="view" id="view-account" hidden aria-labelledby="account-title">
+      <h1 id="account-title" data-i18n="accountTitle">Il mio account</h1>
+      <div id="account-body"></div>
+    </section>
+
+    <!-- ===================== UTENTI ===================== -->
+    <section class="view" id="view-users" hidden aria-labelledby="users-title">
+      <h1 id="users-title" data-i18n="usersTitle">Utenti</h1>
+      <p data-i18n="usersIntro">Chi può accedere all'app e con quale ruolo.</p>
+      <div class="toolbar"><button type="button" id="usr-new" data-i18n="usrNew">Nuovo utente</button></div>
+      <div id="users-list"></div>
     </section>
 
     <!-- ===================== ARCHIVIO ===================== -->
@@ -177,8 +240,8 @@
       <h1 id="tests-title" data-i18n="testsTitle">Casi di test</h1>
       <p data-i18n="testsIntro">Gestisci i casi di test manuali di accessibilità: precondizioni, step, risultato atteso ed effettivo, evidenze, ambiente, tester e data di esecuzione.</p>
       <div class="toolbar">
-        <button type="button" id="tc-new" data-i18n="tcNew">Nuovo caso di test</button>
-        <button type="button" class="secondary" id="tc-generate" data-i18n="tcGenerate">Genera dai criteri WCAG</button>
+        <button type="button" id="tc-new" class="ro-hide" data-i18n="tcNew">Nuovo caso di test</button>
+        <button type="button" class="secondary ro-hide" id="tc-generate" data-i18n="tcGenerate">Genera dai criteri WCAG</button>
         <button type="button" class="secondary" id="tc-csv" data-i18n="tcExport">Esporta CSV</button>
       </div>
       <div class="filter-row" role="group" aria-label="Filtri" data-i18n-aria="filters">
@@ -198,7 +261,7 @@
     <section class="view" id="view-flows" hidden aria-labelledby="flows-title">
       <h1 id="flows-title" data-i18n="flowsTitle">User flow</h1>
       <p data-i18n="flowsIntro">Registra un percorso utente (click, testo, tasti, scroll, navigazione) e inserisci checkpoint di scansione: a ogni checkpoint lo strumento analizza lo stato della pagina in quel momento, compresi focus nelle modali e messaggi non annunciati.</p>
-      <div id="flow-recorder" class="card-box">
+      <div id="flow-recorder" class="card-box ro-hide">
         <h2 data-i18n="recTitle">Nuova registrazione</h2>
         <form id="rec-form" class="row wrap-row">
           <label for="rec-url" class="sr" data-i18n="urlLabel">Indirizzo</label>
@@ -280,8 +343,8 @@
         <div><label for="db-project" data-i18n="project">Progetto</label> <select id="db-project"></select></div>
         <div><label for="db-release" data-i18n="release">Release</label> <select id="db-release"></select></div>
         <span class="spacer"></span>
-        <button type="button" class="secondary" id="db-demo" data-i18n="loadDemo">Carica dati dimostrativi</button>
-        <button type="button" class="secondary" id="db-demo-rm" data-i18n="removeDemo">Rimuovi dati dimostrativi</button>
+        <button type="button" class="secondary ro-hide" id="db-demo" data-i18n="loadDemo">Carica dati dimostrativi</button>
+        <button type="button" class="secondary ro-hide" id="db-demo-rm" data-i18n="removeDemo">Rimuovi dati dimostrativi</button>
       </div>
       <div id="dash-body"></div>
     </section>
@@ -330,11 +393,14 @@
   <script src="wcag-data.js"></script>
   <script src="i18n.js"></script>
   <script src="i18n-v3.js"></script>
+  <script src="i18n-v5.js"></script>
   <script src="core.js"></script>
+  <script src="auth.js"></script>
   <script src="color.js"></script>
   <script src="charts.js"></script>
   <script src="inspector.js"></script>
   <script src="scan.js"></script>
+  <script src="guided.js"></script>
   <script src="archive.js"></script>
   <script src="tests.js"></script>
   <script src="flows.js"></script>

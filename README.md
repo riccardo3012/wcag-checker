@@ -1,6 +1,6 @@
 # WCAG Checker
 
-Web app per verificare l'accessibilità di pagine e percorsi utente secondo **WCAG 2.1 livello A e AA**,
+Web app per verificare l'accessibilità di pagine e percorsi utente secondo **WCAG 2.2 o 2.1, livelli A e AA**,
 con report in italiano o inglese, gestione dei casi di test e dashboard per QA Lead e Test Manager.
 
 ## Avvio
@@ -33,7 +33,18 @@ Con Docker e **PostgreSQL** (app + database già configurati):
 docker compose up -d
 ```
 
-Test automatici: `npm test` (pagina con errori noti + test di sicurezza; solo sicurezza: `npm run test:security`).
+Test automatici: `npm test` (pagina con errori noti, test di sicurezza e di accesso; solo sicurezza: `npm run test:security`).
+
+## Accesso e utenti
+
+L'app richiede l'accesso con nome utente e password.
+
+- **Primo avvio:** se non ci sono utenti, nella console del server compare un **codice di configurazione**. Apri l'app: la schermata "Configurazione iniziale" chiede il codice e crea l'account amministratore. In alternativa (es. Docker/cloud) imposta `ADMIN_USERNAME` e `ADMIN_PASSWORD`: l'amministratore viene creato all'avvio.
+- **Ruoli:** *Amministratore* (tutto + gestione utenti nella pagina **Utenti**), *Editor* (scansioni, salvataggi, casi di test, user flow), *Lettore* (consulta archivio, casi di test e dashboard e può fare scansioni, ma non salva né modifica).
+- Ogni utente cambia nome e password dalla pagina **Il mio account** (clic sul proprio nome in alto). Cambiando ruolo, password o disattivando un utente le sue sessioni aperte vengono chiuse.
+- **Password dimenticata** dell'amministratore: dalla cartella dell'app `npm run users -- reset <nome-utente>` stampa una nuova password. Altri comandi: `npm run users -- list`, `npm run users -- add <nome-utente> [admin|editor|viewer]`.
+
+Le scansioni salvate e i casi di test registrano chi li ha creati o modificati.
 
 ## Database
 
@@ -52,6 +63,10 @@ Backup: per SQLite copiare `wcag-checker.db` (a server fermo, oppure `sqlite3 wc
 | Sezione | Cosa fa |
 |---|---|
 | **Scansione** | Analisi di un URL con axe-core: report per criterio, gravità o principio, grafici, ticket (Jira CSV, GitHub, Markdown), export PDF/JSON/CSV. |
+| **Codice sorgente** | Per ogni elemento segnalato indica **file, riga e componente** da correggere (opzione "Risali al codice sorgente" della scansione): riga nell'HTML inviato dal server; per gli elementi creati da JavaScript lo stack che li ha creati riportato al file originale con le **source map** pubblicate; informazioni di sviluppo di React, Vue, Svelte e Angular; attributi dei plugin di build (code-inspector-plugin, vite-plugin-vue-inspector, react-dev-inspector, Sentry). In produzione con source map si ottiene almeno il file e la riga del componente. Con l'indirizzo dei file del repository i percorsi diventano link (Code Inspector, ticket, CSV). |
+| **WCAG 2.2** | Standard selezionabile nella scansione (2.2 predefinito, 2.1 per EN 301 549 / linee guida AgID). Con la 2.2: dimensione dei bersagli 2.5.8 (axe-core), focus coperto da elementi fissi 2.4.11 (lo strumento porta il focus su ogni elemento), campi di accesso che bloccano l'incolla, password con autocomplete="off" e CAPTCHA nel login 3.3.8, elementi trascinabili da verificare 2.5.7. I criteri 3.2.6 e 3.3.7 sono nella verifica guidata. |
+| **Documenti collegati** | I PDF linkati dalla pagina (fino a 10, max 20 MB) vengono scaricati e controllati: tag di struttura, lingua, titolo e sua visualizzazione, testo reale o solo immagini (scansioni), permessi per le tecnologie assistive. I problemi compaiono come regole sui link; Word, Excel, PowerPoint e OpenDocument sono segnalati da verificare a mano. |
+| **Verifica guidata** | Scheda del report: i criteri dello standard uno alla volta, con passi da seguire, risultato automatico sulla pagina, esito (conforme / non conforme / non applicabile) e note. Gli esiti si salvano con la scansione nell'archivio, si esportano in CSV e nel PDF; un criterio non conforme diventa con un clic un caso di test fallito (e quindi un ticket). |
 | **Code Inspector** | Per ogni elemento: selettore CSS, XPath, attributi ARIA, nome e ruolo accessibili calcolati, codice attuale e **codice corretto generato**, motivazione tecnica, link a W3C Understanding, How to Meet e Tecniche. |
 | **Archivio** | Salvataggio delle scansioni (con progetto, release e note) sul server. |
 | **Confronto** | Pre-fix / post-fix della **stessa pagina**: regole risolte, migliorate, peggiorate, nuove; elementi corretti e nuovi problemi. |
@@ -79,8 +94,18 @@ Interfaccia in italiano e inglese (pulsanti IT/EN), utilizzabile da smartphone.
 | `ALLOW_PRIVATE_HOSTS` | 0 | `1` permette localhost e reti interne (sviluppo, intranet, sito demo) |
 | `ENABLE_DEMO_SITE` | 1 | `0` disattiva il sito dimostrativo su `/demo-site/` |
 | `SCAN_PROXY` | – | Proxy in uscita per i browser (usa anche `HTTPS_PROXY`) |
+| `MAX_LINKED_DOCS` | 10 | PDF collegati analizzati per scansione (gli altri sono segnalati da verificare) |
+| `MAX_LINKED_DOC_MB` | 20 | Dimensione massima di un PDF collegato da analizzare |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | – | Se non ci sono utenti, crea all'avvio questo amministratore (invece del codice di configurazione) |
+| `SETUP_CODE` | casuale | Codice di configurazione fisso per il primo avvio |
+| `SESSION_DAYS` | 7 | Durata della sessione senza attività (giorni) |
+| `TRUST_PROXY` | – | Dietro un proxy HTTPS (hosting cloud): `1` per riconoscere https e l'IP reale del client |
+| `COOKIE_SECURE` | auto | `1` forza il cookie di sessione solo su HTTPS (automatico con `TRUST_PROXY` e https) |
+| `LOGIN_MAX_ATTEMPTS` | 10 | Tentativi di accesso falliti in 15 minuti (per IP e per utente) prima del blocco temporaneo |
 
 ## Sicurezza
+
+- **Accesso:** password salvate con scrypt; sessione in un cookie `HttpOnly`, `SameSite=Strict` (nel database solo l'impronta del token); richieste di modifica accettate solo dalla stessa origine; blocco temporaneo dopo troppi tentativi falliti. Per l'uso in rete pubblicare l'app dietro HTTPS.
 
 - **Rete (SSRF):** con `ALLOW_PRIVATE_HOSTS=0` (predefinito) tutto il traffico dei browser passa da un proxy di controllo interno: per ogni connessione (pagina, redirect, immagini, script, fetch, WebSocket) il nome viene risolto e sono ammessi solo indirizzi pubblici; la connessione va all'indirizzo verificato. WebRTC fuori dal proxy è disattivato. Con un proxy aziendale (`SCAN_PROXY`) il nome verificato viene passato al proxy, che risolve di nuovo: la rete del proxy va protetta a sua volta.
 - **Report salvati:** i report inviati all'archivio vengono ricostruiti con tipi e formati rigidi (anche in lettura), quindi non possono introdurre HTML nell'interfaccia.
@@ -88,11 +113,14 @@ Interfaccia in italiano e inglese (pulsanti IT/EN), utilizzabile da smartphone.
 
 ## Note e limiti
 
-- I test automatici trovano circa il 30–40% dei problemi: per la conformità servono i casi di test manuali.
+- I test automatici trovano circa il 30–40% dei problemi: per la conformità servono i casi di test manuali e la verifica guidata.
+- Ogni scansione riguarda una sola pagina (scelta voluta: niente scansione di interi siti). I criteri che dipendono da più pagine (es. 3.2.3, 3.2.4, 3.2.6) sono nella verifica guidata.
+- WCAG 2.4.11: vengono considerati gli elementi fissi o appiccicosi che coprono del tutto l'elemento con il focus; banner dei cookie e finestre non modali sono segnalati "da verificare".
+- PDF: i controlli riguardano la struttura del file (tag, lingua, titolo, testo, permessi); la qualità dei tag e dei testi alternativi va verificata con PAC o Acrobat.
 - I controlli sugli stati dinamici sono euristici: un messaggio senza parole tipiche di errore/stato può sfuggire, e i casi incerti sono segnalati come "da verificare".
 - Reflow (1.4.10): lo scorrimento orizzontale è una violazione solo a 320px CSS (usa zoom 400% nel multi-ambiente); a larghezze maggiori, come lo smartphone a 390px, è segnalato come "da verificare".
 - Il codice corretto è una proposta: i testi tra parentesi quadre sono segnaposto.
-- Risalire a file sorgente e riga (source map / repository) non è ancora implementato.
-- Nessuna autenticazione: chi raggiunge l'app vede e modifica tutti i dati. Per uso in rete metterla dietro un accesso protetto.
+- Codice sorgente: senza source map raggiungibili e senza build di sviluppo, per gli elementi generati da JavaScript si ottiene solo il bundle compilato (o nessuna posizione). Per i risultati migliori scansionare l'ambiente di test/sviluppo o pubblicare le source map in quell'ambiente. Le source map vengono scaricate dal browser della scansione, con gli stessi controlli di rete delle pagine.
+- Tutti gli utenti vedono gli stessi progetti: i ruoli limitano cosa si può modificare, non quali progetti si vedono.
 - I valori digitati nei flussi (comprese le password) sono salvati in chiaro nel database: usare credenziali di test.
 - I ticket non vengono creati via API: si esportano o si aprono già compilati su GitHub.
