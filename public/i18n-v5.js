@@ -42,7 +42,7 @@
     pageTitle: 'WCAG Checker – Verifica accessibilità WCAG 2.2 e 2.1', tagline: 'Analisi dell\'accessibilità secondo WCAG 2.2 e 2.1 (livelli A e AA)',
     ptCaption: 'Criteri WCAG e casi di test della pagina', ptAll: 'Tutti i criteri A/AA dello standard scelto',
     coverageMap: (v) => `Copertura dei criteri WCAG ${v || '2.2'} A/AA`,
-    wcagVersion: 'Standard', ver22: 'WCAG 2.2 A/AA (consigliato)', ver21: 'WCAG 2.1 A/AA (EN 301 549, linee guida AgID)',
+    wcagVersion: 'Standard', ver22: 'WCAG 2.2 (consigliato)', ver21: 'WCAG 2.1 (EN 301 549, linee guida AgID)',
     wcagVersionHint: 'WCAG 2.2 aggiunge 6 criteri (focus non oscurato, trascinamento, dimensione dei bersagli, aiuto coerente, inserimento ridondante, autenticazione accessibile).',
     docsLabel: 'Controlla anche i PDF e i documenti collegati alla pagina', docsTitle: 'Documenti collegati',
     docsSummary: (n, ok) => `${n} documenti collegati, ${ok} PDF analizzati. I problemi trovati sono tra i "Problemi rilevati"; gli altri formati vanno verificati a mano.`,
@@ -67,6 +67,9 @@
     gdNoteHint: 'Cosa hai verificato, dove hai trovato il problema, strumenti usati.', gdBy: (n, d) => `Ultima modifica: ${n}, ${d}`,
     gdPrev: 'Precedente', gdNext: 'Salva e vai al successivo', gdSaveLast: 'Salva', gdCreateTc: 'Crea caso di test non superato (diventa un ticket)',
     gdClear: 'Annulla esito', gdTcCreated: (id) => `Caso di test ${id} creato: lo trovi anche tra i ticket.`, gdSummary: 'Riepilogo degli esiti', gdName: 'Nome',
+    levelsLegend: 'Livelli di conformità da verificare', levelA: 'Singola A', levelAA: 'Doppia AA', levelAAA: 'Tripla AAA',
+    levelsHint: 'A e AA sono i livelli richiesti dalla legge. AAA è facoltativo: pochi criteri si verificano in automatico, gli altri compaiono nella verifica guidata.',
+    err_no_levels: 'Seleziona almeno un livello di conformità.', aaaBadge: 'Livello AAA',
     tSourceFile: 'File sorgente', srcCopy: 'Copia percorso', srcCompDef: 'riga in cui è definito il componente (build di produzione con source map)',
   };
   const en = {
@@ -108,7 +111,7 @@
     pageTitle: 'WCAG Checker – WCAG 2.2 and 2.1 accessibility audit', tagline: 'Accessibility testing against WCAG 2.2 and 2.1 (levels A and AA)',
     ptCaption: 'WCAG criteria and test cases for this page', ptAll: 'All A/AA criteria of the chosen standard',
     coverageMap: (v) => `WCAG ${v || '2.2'} A/AA criteria coverage`,
-    wcagVersion: 'Standard', ver22: 'WCAG 2.2 A/AA (recommended)', ver21: 'WCAG 2.1 A/AA (EN 301 549)',
+    wcagVersion: 'Standard', ver22: 'WCAG 2.2 (recommended)', ver21: 'WCAG 2.1 (EN 301 549)',
     wcagVersionHint: 'WCAG 2.2 adds 6 criteria (focus not obscured, dragging, target size, consistent help, redundant entry, accessible authentication).',
     docsLabel: 'Also check PDFs and documents linked from the page', docsTitle: 'Linked documents',
     docsSummary: (n, ok) => `${n} linked documents, ${ok} PDFs analysed. Issues found are listed under "Issues found"; other formats need a manual check.`,
@@ -133,6 +136,9 @@
     gdNoteHint: 'What you checked, where the problem is, tools used.', gdBy: (n, d) => `Last change: ${n}, ${d}`,
     gdPrev: 'Previous', gdNext: 'Save and go to next', gdSaveLast: 'Save', gdCreateTc: 'Create failed test case (becomes a ticket)',
     gdClear: 'Clear outcome', gdTcCreated: (id) => `Test case ${id} created: it is also listed under tickets.`, gdSummary: 'Outcome summary', gdName: 'Name',
+    levelsLegend: 'Conformance levels to check', levelA: 'Single A', levelAA: 'Double AA', levelAAA: 'Triple AAA',
+    levelsHint: 'A and AA are the levels required by law. AAA is optional: few criteria can be checked automatically, the others appear in the guided review.',
+    err_no_levels: 'Select at least one conformance level.', aaaBadge: 'Level AAA',
     tSourceFile: 'Source file', srcCopy: 'Copy path', srcCompDef: 'line where the component is defined (production build with source maps)',
   };
   Object.assign(window.I18N.it, it);

@@ -130,7 +130,7 @@ app.post('/api/scan', wrap(async (req, res) => {
   const b = req.body;
   return limited(() => scan(url, {
     includeBestPractices: !!b.bestPractices, env: b.env || {}, sourceTrace: b.sourceTrace !== false,
-    version: b.wcagVersion === '2.1' ? '2.1' : '2.2', documents: b.documents !== false, wcag22Checks: true,
+    version: b.wcagVersion === '2.1' ? '2.1' : '2.2', levels: Array.isArray(b.levels) ? b.levels : undefined, documents: b.documents !== false, wcag22Checks: true,
   }));
 }));
 

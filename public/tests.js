@@ -246,7 +246,7 @@
       submitLabel: t('generate') });
     if (!v) return;
     App.saveScope(v);
-    const criteria = App.data.criteriaFor(App.store.get('wcag-version', App.data.DEFAULT_VERSION)).filter((k) => v.which === 'all' || CRITERIA[k].auto === v.which);
+    const criteria = App.data.criteriaFor(App.store.get('wcag-version', App.data.DEFAULT_VERSION), App.store.get('wcag-levels', App.data.DEFAULT_LEVELS)).filter((k) => v.which === 'all' || CRITERIA[k].auto === v.which);
     try {
       const created = await App.api('POST', '/api/testcases/generate', { criteria, url: v.url, project: v.project, release: v.release, lang: App.lang });
       App.toast(t('tcCreated', created.length));
