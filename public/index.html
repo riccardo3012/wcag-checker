@@ -59,6 +59,13 @@
                    placeholder="https://www.esempio.it" data-i18n-ph="urlPh" required aria-describedby="url-hint url-error">
             <button type="submit" id="scan-btn" data-i18n="scanBtn">Avvia scansione</button>
           </div>
+          <fieldset class="levels" aria-describedby="levels-h">
+            <legend data-i18n="levelsLegend">Livelli di conformità da verificare</legend>
+            <label><input type="checkbox" name="level" value="A" checked> <span data-i18n="levelA">Singola A</span></label>
+            <label><input type="checkbox" name="level" value="AA" checked> <span data-i18n="levelAA">Doppia AA</span></label>
+            <label><input type="checkbox" name="level" value="AAA"> <span data-i18n="levelAAA">Tripla AAA</span></label>
+            <p id="levels-h" class="hint" data-i18n="levelsHint">A e AA sono i livelli richiesti dalla legge. AAA è facoltativo: pochi criteri si verificano in automatico, gli altri compaiono nella verifica guidata.</p>
+          </fieldset>
           <p id="url-hint" class="hint" data-i18n="urlHint">Inserisci un URL pubblico. La scansione richiede di solito 10–30 secondi.</p>
           <p class="check">
             <input type="checkbox" id="bp" name="bp">
@@ -67,8 +74,8 @@
           <div class="scan-opts">
             <label for="wcag-ver" data-i18n="wcagVersion">Standard</label>
             <select id="wcag-ver" aria-describedby="wcag-ver-h">
-              <option value="2.2" data-i18n="ver22">WCAG 2.2 A/AA (consigliato)</option>
-              <option value="2.1" data-i18n="ver21">WCAG 2.1 A/AA (EN 301 549, linee guida AgID)</option>
+              <option value="2.2" data-i18n="ver22">WCAG 2.2 (consigliato)</option>
+              <option value="2.1" data-i18n="ver21">WCAG 2.1 (EN 301 549, linee guida AgID)</option>
             </select>
             <p id="wcag-ver-h" class="hint" data-i18n="wcagVersionHint">WCAG 2.2 aggiunge 6 criteri (focus non oscurato, trascinamento, dimensione dei bersagli, aiuto coerente, inserimento ridondante, autenticazione accessibile).</p>
           </div>

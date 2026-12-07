@@ -3,7 +3,7 @@
 /* Vista "Scansione": avvio, report, grafici, casi di test della pagina, ticket, salvataggio. */
 (() => {
   const { $, $$, esc, t, store } = App;
-  const { PRINCIPLES, CRITERIA, criteriaFor, versionOf, understanding } = App.data;
+  const { PRINCIPLES, CRITERIA, criteriaFor, versionOf, understanding, levelsOf } = App.data;
   const IMPACTS = ['critical', 'serious', 'moderate', 'minor'];
   const PRINCIPLE_KEYS = ['perceivable', 'operable', 'understandable', 'robust'];
   const MAX_ELEMENTS = 25;
@@ -30,6 +30,9 @@
   const cmpCrit = (a, b) => { const pa = a.split('.').map(Number), pb = b.split('.').map(Number); return pa[0] - pb[0] || pa[1] - pb[1] || pa[2] - pb[2]; };
   const wcagLink = (c) => understanding(c);
   const ver = () => versionOf(report && report.standard);
+  const lvls = () => levelsOf(report);
+  const levelBoxes = () => $$('input[name="level"]');
+  const isAAA = (r) => r.criteria.length > 0 && r.criteria.every((c) => CRITERIA[c] && CRITERIA[c].level === 'AAA');
   // Stessa pagina: host (senza www), percorso e parametri dell'URL (in qualsiasi ordine); il frammento # non conta.
   const pageId = (u) => {
     try {
@@ -56,6 +59,8 @@
     if (!url) { showError('empty_url'); input.focus(); return; }
     if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) url = 'https://' + url;
     try { new URL(url); } catch { showError('invalid_url'); input.focus(); return; }
+    const levels = levelBoxes().filter((b) => b.checked).map((b) => b.value);
+    if (!levels.length) { showError('no_levels'); levelBoxes()[0].focus(); return; }
     showError(null);
     scanning = true;
     btn.disabled = true;
@@ -65,7 +70,7 @@
     statusEl.innerHTML = `<span class="spinner" aria-hidden="true"></span>${esc(lastStatus())}`;
     try {
       const data = await App.api('POST', '/api/scan', { url, bestPractices: $('#bp').checked, sourceTrace: $('#src-trace').checked,
-        wcagVersion: $('#wcag-ver').value, documents: $('#scan-docs').checked });
+        wcagVersion: $('#wcag-ver').value, documents: $('#scan-docs').checked, levels });
       load(data, null);
       const s = summary();
       lastStatus = () => t('done', s.rules, s.elements);
@@ -305,6 +310,7 @@
       <summary>
         <span class="issue-title">${esc(tx.title)}</span>
         <span class="issue-badges">
+          ${isAAA(i) ? `<span class="badge aaa">${esc(t('aaaBadge'))}</span>` : ''}
           ${i.custom ? `<span class="badge dyn">${esc(t('dynamicCheck'))}</span>` : ''}
           ${manualItem ? `<span class="badge manual">${esc(t('toVerify'))}</span>` : ''}
           <span class="badge ${esc(i.impact)}">${esc(t('imp_' + i.impact))}</span>
@@ -350,7 +356,7 @@
     const box = $('#page-tests');
     const done = pageTests.filter((tc) => tc.status !== 'not_run').length;
     $('#pill-manual').textContent = pageTests.length ? `${done}/${pageTests.length}` : '0';
-    const crits = criteriaFor(ver());
+    const crits = criteriaFor(ver(), lvls());
     box.innerHTML = `
       <div class="toolbar">
         <button type="button" id="pt-generate" class="ro-hide">${esc(t(pageTests.length ? 'ptGenerateMissing' : 'ptGenerate'))}</button>
@@ -382,7 +388,7 @@
     }], submitLabel: t('generate') });
     if (!v) return;
     App.saveScope(v);
-    let criteria = criteriaFor(ver());
+    let criteria = criteriaFor(ver(), lvls());
     if (v.which === 'manual') criteria = criteria.filter((c) => CRITERIA[c].auto === 'manual');
     if (v.which === 'failing') criteria = [...new Set(report.violations.flatMap((r) => r.criteria))].filter((c) => CRITERIA[c]);
     if (!criteria.length) { App.toast(t('ptNoneFailing')); return; }
@@ -634,14 +640,15 @@
     App.download(baseName() + '.json', JSON.stringify(clean, null, 2), 'application/json');
   });
   $('#btn-csv').addEventListener('click', () => {
-    const rows = [[...t('csvHead2'), t('srcFile'), t('srcComponents')]];
+    const rows = [[...t('csvHead2'), t('srcFile'), t('srcComponents'), t('level')]];
     for (const i of [...report.violations, ...report.incomplete]) {
       for (const el of i.nodes) {
         const p = principleOf(i);
         rows.push([i.kind === 'violation' ? t('csvViolation') : t('csvIncomplete'), t('imp_' + i.impact), p ? PRINCIPLES[p][App.lang] : '', i.criteria.join(' '), i.id,
           ruleText(i).title, el.selector, el.inspect ? el.inspect.xpath : '', el.inspect ? el.inspect.accName : '', el.html.replace(/\s+/g, ' '),
           (el.summary && el.summary[App.lang] || '').replace(/\s+/g, ' '), Inspector.fixText(i), (Inspector.generateFix(i, el) || '').replace(/\s+/g, ' '),
-          Inspector.sourceLabel(el.source), el.source && el.source.components ? el.source.components.slice().reverse().join(' > ') : '']);
+          Inspector.sourceLabel(el.source), el.source && el.source.components ? el.source.components.slice().reverse().join(' > ') : '',
+          [...new Set(i.criteria.map((c) => (CRITERIA[c] ? CRITERIA[c].level : '')).filter(Boolean))].join(' ')]);
       }
     }
     App.download(baseName() + '.csv', App.toCsv(rows), 'text/csv;charset=utf-8');
@@ -723,6 +730,15 @@ h2, h3, h4, summary, .sel { break-after: avoid; }
   // Standard WCAG scelto (ricordato nel browser)
   $('#wcag-ver').value = store.get('wcag-version', App.data.DEFAULT_VERSION);
   $('#wcag-ver').addEventListener('change', () => store.set('wcag-version', $('#wcag-ver').value));
+  // Livelli scelti (ricordati nel browser): A e AA predefiniti
+  const savedLevels = App.data.cleanLevels(store.get('wcag-levels', App.data.DEFAULT_LEVELS));
+  levelBoxes().forEach((b) => {
+    b.checked = savedLevels.includes(b.value);
+    b.addEventListener('change', () => {
+      const l = levelBoxes().filter((x) => x.checked).map((x) => x.value);
+      if (l.length) { store.set('wcag-levels', l); if (lastError && lastError.code === 'no_levels') showError(null); }
+    });
+  });
   App.scanReport = () => report;
   App.reloadPageTests = () => loadPageTests();
   App.selectReportTab = (id) => selectTab(id);

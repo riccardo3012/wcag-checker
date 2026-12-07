@@ -185,6 +185,104 @@
       { name: 'Messaggi di stato', check: 'Messaggi come "Aggiunto al carrello" o "3 risultati" devono essere annunciati dal lettore di schermo (role="status" o aria-live) senza spostare il focus.' },
       { name: 'Status Messages', check: 'Messages like "Added to cart" or "3 results" must be announced by screen readers (role="status" or aria-live) without moving focus.' }),
   };
+
+  // Criteri di livello AAA (facoltativi: si includono scegliendo il livello AAA nella scansione).
+  const AAA = {
+    '1.2.6': C('AAA', 'manual', 'sign-language-prerecorded',
+      { name: 'Lingua dei segni (preregistrata)', check: 'I video preregistrati con audio devono avere l\'interpretazione nella lingua dei segni (es. LIS).' },
+      { name: 'Sign Language (Prerecorded)', check: 'Prerecorded video with audio must provide sign language interpretation.' }, '2.0'),
+    '1.2.7': C('AAA', 'manual', 'extended-audio-description-prerecorded',
+      { name: 'Audiodescrizione estesa (preregistrata)', check: 'Se le pause nell\'audio non bastano per l\'audiodescrizione, il video deve fermarsi per permetterla.' },
+      { name: 'Extended Audio Description (Prerecorded)', check: 'Where pauses are too short for audio description, the video must pause to allow extended description.' }, '2.0'),
+    '1.2.8': C('AAA', 'manual', 'media-alternative-prerecorded',
+      { name: 'Tipo di media alternativo (preregistrato)', check: 'Ogni video preregistrato deve avere un\'alternativa testuale completa (trascrizione con le informazioni visive).' },
+      { name: 'Media Alternative (Prerecorded)', check: 'Every prerecorded video needs a full text alternative (transcript including visual information).' }, '2.0'),
+    '1.2.9': C('AAA', 'manual', 'audio-only-live',
+      { name: 'Solo audio (in tempo reale)', check: 'Gli eventi solo audio in diretta devono avere un\'alternativa testuale in tempo reale (es. sottotitolazione live).' },
+      { name: 'Audio-only (Live)', check: 'Live audio-only content needs a real-time text alternative (e.g. live captioning).' }, '2.0'),
+    '1.3.6': C('AAA', 'manual', 'identify-purpose',
+      { name: 'Identificare lo scopo', check: 'Lo scopo di icone, regioni e componenti dell\'interfaccia deve essere determinabile dal codice (landmark, ruoli ARIA, autocomplete).' },
+      { name: 'Identify Purpose', check: 'The purpose of icons, regions and UI components must be programmatically determinable (landmarks, ARIA roles, autocomplete).' }, '2.1'),
+    '1.4.6': C('AAA', 'partial', 'contrast-enhanced',
+      { name: 'Contrasto (avanzato)', check: 'Il testo deve avere contrasto di almeno 7:1 (4.5:1 per il testo grande).' },
+      { name: 'Contrast (Enhanced)', check: 'Text must have a contrast ratio of at least 7:1 (4.5:1 for large text).' }, '2.0'),
+    '1.4.7': C('AAA', 'manual', 'low-or-no-background-audio',
+      { name: 'Audio di sottofondo basso o assente', check: 'Nelle registrazioni con parlato il sottofondo deve essere assente, disattivabile o almeno 20 dB più basso della voce.' },
+      { name: 'Low or No Background Audio', check: 'In speech recordings background sound must be absent, switchable off, or at least 20 dB below the speech.' }, '2.0'),
+    '1.4.8': C('AAA', 'manual', 'visual-presentation',
+      { name: 'Presentazione visiva', check: 'Per i blocchi di testo: colori scelti dall\'utente, righe di massimo 80 caratteri, testo non giustificato, interlinea almeno 1,5, ridimensionabile al 200% senza scorrimento orizzontale.' },
+      { name: 'Visual Presentation', check: 'For blocks of text: user-selectable colours, lines up to 80 characters, not justified, line spacing at least 1.5, resizable to 200% without horizontal scrolling.' }, '2.0'),
+    '1.4.9': C('AAA', 'manual', 'images-of-text-no-exception',
+      { name: 'Immagini di testo (senza eccezioni)', check: 'Le immagini di testo sono ammesse solo per decorazione o quando sono essenziali (es. loghi).' },
+      { name: 'Images of Text (No Exception)', check: 'Images of text are only allowed for decoration or where essential (e.g. logos).' }, '2.0'),
+    '2.1.3': C('AAA', 'manual', 'keyboard-no-exception',
+      { name: 'Tastiera (senza eccezioni)', check: 'Tutte le funzioni devono essere utilizzabili da tastiera, senza eccezioni.' },
+      { name: 'Keyboard (No Exception)', check: 'All functionality must be operable from the keyboard, without exception.' }, '2.0'),
+    '2.2.3': C('AAA', 'manual', 'no-timing',
+      { name: 'Nessun limite di tempo', check: 'Il tempo non deve essere parte essenziale dell\'attività, salvo media sincronizzati ed eventi in tempo reale.' },
+      { name: 'No Timing', check: 'Timing must not be an essential part of the activity, except synchronized media and real-time events.' }, '2.0'),
+    '2.2.4': C('AAA', 'manual', 'interruptions',
+      { name: 'Interruzioni', check: 'Le interruzioni (aggiornamenti, notifiche) devono poter essere rimandate o disattivate dall\'utente, salvo emergenze.' },
+      { name: 'Interruptions', check: 'Interruptions (updates, notifications) must be postponable or suppressible by the user, except emergencies.' }, '2.0'),
+    '2.2.5': C('AAA', 'manual', 're-authenticating',
+      { name: 'Nuova autenticazione', check: 'Se la sessione scade, dopo un nuovo accesso l\'utente deve poter continuare senza perdere i dati inseriti.' },
+      { name: 'Re-authenticating', check: 'When a session expires, users must be able to continue without data loss after signing in again.' }, '2.0'),
+    '2.2.6': C('AAA', 'manual', 'timeouts',
+      { name: 'Tempi di inattività', check: 'Gli utenti devono essere avvisati della durata di inattività che causa perdita di dati, salvo che i dati restino salvati per oltre 20 ore.' },
+      { name: 'Timeouts', check: 'Users must be warned of the inactivity duration that causes data loss, unless data is kept for more than 20 hours.' }, '2.1'),
+    '2.3.2': C('AAA', 'manual', 'three-flashes',
+      { name: 'Tre lampeggiamenti', check: 'Nessun contenuto deve lampeggiare più di 3 volte al secondo.' },
+      { name: 'Three Flashes', check: 'Nothing may flash more than three times per second.' }, '2.0'),
+    '2.3.3': C('AAA', 'manual', 'animation-from-interactions',
+      { name: 'Animazione da interazioni', check: 'Le animazioni di movimento attivate dalle interazioni devono poter essere disattivate (es. rispettando prefers-reduced-motion).' },
+      { name: 'Animation from Interactions', check: 'Motion animation triggered by interaction must be possible to disable (e.g. honouring prefers-reduced-motion).' }, '2.1'),
+    '2.4.8': C('AAA', 'manual', 'location',
+      { name: 'Posizione', check: 'Deve essere chiaro dove si trova l\'utente nel sito (briciole di pane, voce di menu evidenziata, mappa del sito).' },
+      { name: 'Location', check: 'Users must be able to tell where they are within the site (breadcrumbs, highlighted menu item, site map).' }, '2.0'),
+    '2.4.9': C('AAA', 'partial', 'link-purpose-link-only',
+      { name: 'Scopo del link (solo link)', check: 'Lo scopo di ogni link deve essere chiaro dal solo testo del link.' },
+      { name: 'Link Purpose (Link Only)', check: 'The purpose of each link must be clear from the link text alone.' }, '2.0'),
+    '2.4.10': C('AAA', 'manual', 'section-headings',
+      { name: 'Intestazioni di sezione', check: 'Il contenuto deve essere organizzato in sezioni con intestazioni.' },
+      { name: 'Section Headings', check: 'Content must be organised into sections with headings.' }, '2.0'),
+    '2.4.12': C('AAA', 'partial', 'focus-not-obscured-enhanced',
+      { name: 'Focus non oscurato (avanzato)', check: 'Nessuna parte dell\'elemento con il focus deve essere nascosta da contenuti dell\'autore.' },
+      { name: 'Focus Not Obscured (Enhanced)', check: 'No part of the focused element may be hidden by author content.' }, '2.2'),
+    '2.4.13': C('AAA', 'manual', 'focus-appearance',
+      { name: 'Aspetto del focus', check: 'L\'indicatore di focus deve avere area almeno pari a un perimetro di 2 px e contrasto almeno 3:1 tra stato con e senza focus.' },
+      { name: 'Focus Appearance', check: 'The focus indicator must be at least as large as a 2 px perimeter and have at least 3:1 contrast between focused and unfocused states.' }, '2.2'),
+    '2.5.5': C('AAA', 'partial', 'target-size-enhanced',
+      { name: 'Dimensione del bersaglio (avanzata)', check: 'I bersagli dei puntatori devono misurare almeno 44×44 px CSS (eccezioni: link nel testo, controlli nativi, equivalenti, essenziali).' },
+      { name: 'Target Size (Enhanced)', check: 'Pointer targets must be at least 44×44 CSS px (exceptions: inline links, native controls, equivalents, essential).' }, '2.1'),
+    '2.5.6': C('AAA', 'manual', 'concurrent-input-mechanisms',
+      { name: 'Meccanismi di input simultanei', check: 'Il contenuto non deve limitare l\'uso dei metodi di input disponibili (tastiera, mouse, tocco) in contemporanea.' },
+      { name: 'Concurrent Input Mechanisms', check: 'Content must not restrict the use of available input methods (keyboard, mouse, touch) at the same time.' }, '2.1'),
+    '3.1.3': C('AAA', 'manual', 'unusual-words',
+      { name: 'Parole inusuali', check: 'Per parole inusuali, gergo o espressioni idiomatiche deve esserci una definizione (glossario, link, testo).' },
+      { name: 'Unusual Words', check: 'Unusual words, jargon and idioms must have a definition available (glossary, link, inline text).' }, '2.0'),
+    '3.1.4': C('AAA', 'manual', 'abbreviations',
+      { name: 'Abbreviazioni', check: 'Deve esistere un modo per conoscere la forma estesa delle abbreviazioni (es. <abbr title> o forma estesa al primo uso).' },
+      { name: 'Abbreviations', check: 'A way to find the expanded form of abbreviations must exist (e.g. <abbr title> or expansion on first use).' }, '2.0'),
+    '3.1.5': C('AAA', 'manual', 'reading-level',
+      { name: 'Livello di lettura', check: 'Se il testo richiede una capacità di lettura superiore alla scuola secondaria inferiore, serve un contenuto supplementare o una versione semplificata.' },
+      { name: 'Reading Level', check: 'If text needs reading ability beyond lower secondary education, provide supplemental content or a simpler version.' }, '2.0'),
+    '3.1.6': C('AAA', 'manual', 'pronunciation',
+      { name: 'Pronuncia', check: 'Se il significato dipende dalla pronuncia, deve essere indicata.' },
+      { name: 'Pronunciation', check: 'Where meaning depends on pronunciation, the pronunciation must be provided.' }, '2.0'),
+    '3.2.5': C('AAA', 'partial', 'change-on-request',
+      { name: 'Cambiamento su richiesta', check: 'I cambiamenti di contesto avvengono solo su richiesta dell\'utente (niente aperture automatiche di finestre o aggiornamenti automatici della pagina).' },
+      { name: 'Change on Request', check: 'Changes of context happen only on user request (no automatic new windows or page refreshes).' }, '2.0'),
+    '3.3.5': C('AAA', 'manual', 'help',
+      { name: 'Aiuto', check: 'Deve essere disponibile un aiuto contestuale per compilare i moduli (istruzioni, esempi, suggerimenti).' },
+      { name: 'Help', check: 'Context-sensitive help must be available for filling in forms (instructions, examples, hints).' }, '2.0'),
+    '3.3.6': C('AAA', 'manual', 'error-prevention-all',
+      { name: 'Prevenzione degli errori (tutti)', check: 'Per ogni invio di dati deve essere possibile rivedere, confermare o annullare.' },
+      { name: 'Error Prevention (All)', check: 'For every submission of information users must be able to review, confirm or undo.' }, '2.0'),
+    '3.3.9': C('AAA', 'manual', 'accessible-authentication-enhanced',
+      { name: 'Autenticazione accessibile (avanzata)', check: 'L\'accesso non deve richiedere alcun test cognitivo, nemmeno il riconoscimento di oggetti o di contenuti personali.' },
+      { name: 'Accessible Authentication (Enhanced)', check: 'Sign-in must not require any cognitive function test, not even object or personal-content recognition.' }, '2.2'),
+  };
+  Object.assign(CRITERIA, AAA);
   for (const k of Object.keys(CRITERIA)) CRITERIA[k].principle = PRINCIPLE_BY_N[k[0]];
   CRITERIA['4.1.1'].obsolete = '2.2';
 
@@ -192,10 +290,22 @@
   const VERSIONS = ['2.2', '2.1'];
   const DEFAULT_VERSION = '2.2';
   const cmpCrit = (a, b) => { const pa = a.split('.').map(Number), pb = b.split('.').map(Number); return pa[0] - pb[0] || pa[1] - pb[1] || pa[2] - pb[2]; };
-  function criteriaFor(version = DEFAULT_VERSION) {
+  // Livelli di conformità: A e AA sono quelli richiesti dalla legge; AAA è facoltativo.
+  const LEVELS = ['A', 'AA', 'AAA'];
+  const DEFAULT_LEVELS = ['A', 'AA'];
+  const cleanLevels = (l) => { const out = LEVELS.filter((x) => Array.isArray(l) && l.includes(x)); return out.length ? out : DEFAULT_LEVELS.slice(); };
+  // Livelli di un report: campo levels, altrimenti dedotti dallo standard ("WCAG 2.2 A/AA/AAA")
+  const levelsOf = (r) => {
+    if (r && Array.isArray(r.levels) && r.levels.length) return cleanLevels(r.levels);
+    const m = /\b(A{1,3}(?:\/A{1,3})*)\s*$/.exec(String((r && r.standard) || ''));
+    return m ? cleanLevels(m[1].split('/')) : DEFAULT_LEVELS.slice();
+  };
+  function criteriaFor(version = DEFAULT_VERSION, levels = DEFAULT_LEVELS) {
     const v = VERSIONS.includes(version) ? version : DEFAULT_VERSION;
+    const lv = cleanLevels(levels);
     return Object.keys(CRITERIA).filter((k) => {
       const c = CRITERIA[k];
+      if (!lv.includes(c.level)) return false;
       if (Number(c.since) > Number(v)) return false;
       if (c.obsolete && Number(c.obsolete) <= Number(v)) return false;
       return true;
@@ -327,8 +437,13 @@
     'pdf-title-hidden': ['Acrobat: File > Proprietà > Vista iniziale > Mostra: "Titolo documento".', 'Acrobat: File > Properties > Initial View > Show: "Document Title".'],
     'pdf-access-blocked': ['Nelle impostazioni di sicurezza consenti "Abilita l\'accesso al testo per i dispositivi di lettura dello schermo".', 'In the security settings allow "Enable text access for screen reader devices".'],
     'doc-manual-check': ['Verifica il documento con il controllo accessibilità dell\'applicazione (Word/Excel/PowerPoint: Revisione > Verifica accessibilità) o pubblica una versione HTML o PDF taggata.', 'Check the document with the application accessibility checker (Word/Excel/PowerPoint: Review > Check Accessibility) or publish an HTML or tagged PDF version.'],
+    'color-contrast-enhanced': ['Livello AAA: porta il contrasto testo/sfondo ad almeno 7:1 (4.5:1 per il testo grande).', 'Level AAA: raise text/background contrast to at least 7:1 (4.5:1 for large text).'],
+    'identical-links-same-purpose': ['Livello AAA: link con lo stesso testo devono portare alla stessa destinazione, oppure usa testi diversi.', 'Level AAA: links with the same text must lead to the same destination, or use different text.'],
+    'meta-refresh-no-exceptions': ['Livello AAA: rimuovi qualsiasi aggiornamento o reindirizzamento automatico con <meta http-equiv="refresh">.', 'Level AAA: remove any automatic refresh or redirect via <meta http-equiv="refresh">.'],
+    'aaa-target-size': ['Porta i bersagli ad almeno 44×44 px CSS (min-width/min-height: 44px, padding più ampio).', 'Make targets at least 44×44 CSS px (min-width/min-height: 44px, larger padding).'],
+    'aaa-focus-obscured': ['Evita che elementi fissi coprano anche solo in parte l\'elemento con il focus: scroll-padding-top / scroll-margin pari all\'altezza dell\'elemento fisso.', 'Keep fixed elements from covering any part of the focused element: scroll-padding-top / scroll-margin equal to the fixed element height.'],
     'video-caption': ['Aggiungi sottotitoli con <track kind="captions" srclang="it" src="…">.', 'Add captions with <track kind="captions" srclang="en" src="…">.'],
   };
 
-  root.WCAG_DATA = { PRINCIPLES, CRITERIA, FIXES, STEPS, VERSIONS, DEFAULT_VERSION, criteriaFor, versionOf, understanding, stepsFor, cmpCrit };
+  root.WCAG_DATA = { PRINCIPLES, CRITERIA, FIXES, STEPS, VERSIONS, DEFAULT_VERSION, LEVELS, DEFAULT_LEVELS, cleanLevels, levelsOf, criteriaFor, versionOf, understanding, stepsFor, cmpCrit };
 })(typeof window !== 'undefined' ? window : globalThis);

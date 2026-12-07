@@ -131,6 +131,28 @@ const HTML = `<!doctype html>
     const all = [...r21.violations, ...r21.incomplete];
     assert.ok(!all.some((x) => x.criteria.some((c) => ['2.4.11', '2.5.7', '2.5.8', '3.2.6', '3.3.7', '3.3.8'].includes(c))));
   });
+  require('../public/wcag-data.js');
+  const { CRITERIA } = globalThis.WCAG_DATA;
+  const levelsIn = (rep) => new Set([...rep.violations, ...rep.incomplete].flatMap((x) => x.criteria.map((c) => CRITERIA[c].level)));
+  await check('livelli A + AA + AAA: controlli AAA (bersagli 44 px) ed etichetta dello standard', async () => {
+    const all = await scan(url, { version: '2.2', levels: ['A', 'AA', 'AAA'], wcag22Checks: true });
+    assert.strictEqual(all.standard, 'WCAG 2.2 A/AA/AAA');
+    assert.deepStrictEqual(all.levels, ['A', 'AA', 'AAA']);
+    const t44 = all.violations.find((x) => x.id === 'aaa-target-size');
+    assert.ok(t44 && t44.criteria[0] === '2.5.5' && t44.nodes.length >= 2);
+    assert.ok(all.violations.some((x) => x.id === 'target-size'), 'restano i controlli AA');
+  });
+  await check('solo livello A: nessun criterio AA o AAA', async () => {
+    const a = await scan(url, { version: '2.2', levels: ['A'], wcag22Checks: true, documents: true });
+    assert.strictEqual(a.standard, 'WCAG 2.2 A');
+    assert.deepStrictEqual([...levelsIn(a)], ['A']);
+    assert.ok(a.violations.some((x) => x.id === 'pdf-untagged'), 'i PDF restano (1.3.1 è di livello A)');
+  });
+  await check('solo livello AAA: solo criteri AAA', async () => {
+    const z = await scan(url, { version: '2.2', levels: ['AAA'], wcag22Checks: true, documents: true });
+    assert.deepStrictEqual([...levelsIn(z)], ['AAA']);
+    assert.ok(z.violations.some((x) => x.id === 'aaa-target-size'));
+  });
   await closeBrowsers();
   srv.close();
   console.log(failures ? `\n${failures} test WCAG 2.2 / documenti NON superati.` : '\nTutti i test WCAG 2.2 e documenti superati.');

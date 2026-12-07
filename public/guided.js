@@ -3,7 +3,7 @@
 /* Verifica guidata: i criteri da controllare a mano, uno alla volta, con passi, risultato automatico ed esito. */
 (() => {
   const { $, esc, t, store } = App;
-  const { CRITERIA, PRINCIPLES, criteriaFor, versionOf, understanding, stepsFor } = App.data;
+  const { CRITERIA, PRINCIPLES, criteriaFor, versionOf, understanding, stepsFor, levelsOf } = App.data;
   const OUTCOMES = ['pass', 'fail', 'na'];
   const box = $('#guided');
 
@@ -63,7 +63,7 @@
     box.innerHTML = `
       <div class="gd-top">
         <div class="gd-progress">
-          <p id="gd-prog-label">${esc(t('gdProgress', c.done, c.total, c.fail, c.na, versionOf(report.standard)))}</p>
+          <p id="gd-prog-label">${esc(t('gdProgress', c.done, c.total, c.fail, c.na, versionOf(report.standard) + ' ' + levelsOf(report).join('/')))}</p>
           <div class="meter" role="progressbar" aria-labelledby="gd-prog-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></div>
           ${report.id ? '' : `<p class="hint">${esc(t('gdNotSaved'))}</p>`}
         </div>
@@ -220,7 +220,7 @@
       // esiti salvati con la scansione, oppure bozza di questo browser
       if (!r.checklist || !Object.keys(r.checklist).length) r.checklist = store.get(draftKey(r), null) || r.checklist || {};
     }
-    list = criteriaFor(versionOf(r.standard));
+    list = criteriaFor(versionOf(r.standard), levelsOf(r));
     render();
   });
 })();
