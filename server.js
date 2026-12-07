@@ -127,7 +127,7 @@ app.delete('/api/users/:id', wrap(async (req, res) => ((await auth.deleteUser(re
 app.post('/api/scan', wrap(async (req, res) => {
   const url = str(req.body?.url, 2048);
   if (!url) return res.status(400).json({ error: 'empty_url' });
-  return limited(() => scan(url, { includeBestPractices: !!req.body.bestPractices, env: req.body.env || {} }));
+  return limited(() => scan(url, { includeBestPractices: !!req.body.bestPractices, env: req.body.env || {}, sourceTrace: req.body.sourceTrace !== false }));
 }));
 
 app.get('/api/engines', wrap(async () => ({ availability: await engineAvailability(), engines: ENGINES, devices: Object.keys(DEVICES), variants: Object.keys(VARIANTS) })));

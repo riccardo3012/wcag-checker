@@ -63,6 +63,7 @@ Backup: per SQLite copiare `wcag-checker.db` (a server fermo, oppure `sqlite3 wc
 | Sezione | Cosa fa |
 |---|---|
 | **Scansione** | Analisi di un URL con axe-core: report per criterio, gravità o principio, grafici, ticket (Jira CSV, GitHub, Markdown), export PDF/JSON/CSV. |
+| **Codice sorgente** | Per ogni elemento segnalato indica **file, riga e componente** da correggere (opzione "Risali al codice sorgente" della scansione): riga nell'HTML inviato dal server; per gli elementi creati da JavaScript lo stack che li ha creati riportato al file originale con le **source map** pubblicate; informazioni di sviluppo di React, Vue, Svelte e Angular; attributi dei plugin di build (code-inspector-plugin, vite-plugin-vue-inspector, react-dev-inspector, Sentry). In produzione con source map si ottiene almeno il file e la riga del componente. Con l'indirizzo dei file del repository i percorsi diventano link (Code Inspector, ticket, CSV). |
 | **Code Inspector** | Per ogni elemento: selettore CSS, XPath, attributi ARIA, nome e ruolo accessibili calcolati, codice attuale e **codice corretto generato**, motivazione tecnica, link a W3C Understanding, How to Meet e Tecniche. |
 | **Archivio** | Salvataggio delle scansioni (con progetto, release e note) sul server. |
 | **Confronto** | Pre-fix / post-fix della **stessa pagina**: regole risolte, migliorate, peggiorate, nuove; elementi corretti e nuovi problemi. |
@@ -111,7 +112,7 @@ Interfaccia in italiano e inglese (pulsanti IT/EN), utilizzabile da smartphone.
 - I controlli sugli stati dinamici sono euristici: un messaggio senza parole tipiche di errore/stato può sfuggire, e i casi incerti sono segnalati come "da verificare".
 - Reflow (1.4.10): lo scorrimento orizzontale è una violazione solo a 320px CSS (usa zoom 400% nel multi-ambiente); a larghezze maggiori, come lo smartphone a 390px, è segnalato come "da verificare".
 - Il codice corretto è una proposta: i testi tra parentesi quadre sono segnaposto.
-- Risalire a file sorgente e riga (source map / repository) non è ancora implementato.
+- Codice sorgente: senza source map raggiungibili e senza build di sviluppo, per gli elementi generati da JavaScript si ottiene solo il bundle compilato (o nessuna posizione). Per i risultati migliori scansionare l'ambiente di test/sviluppo o pubblicare le source map in quell'ambiente. Le source map vengono scaricate dal browser della scansione, con gli stessi controlli di rete delle pagine.
 - Tutti gli utenti vedono gli stessi progetti: i ruoli limitano cosa si può modificare, non quali progetti si vedono.
 - I valori digitati nei flussi (comprese le password) sono salvati in chiaro nel database: usare credenziali di test.
 - I ticket non vengono creati via API: si esportano o si aprono già compilati su GitHub.

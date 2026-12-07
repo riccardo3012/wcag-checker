@@ -189,6 +189,43 @@
     return refs;
   }
 
+  // --- Codice sorgente (lib/source-trace.js) ----------------------------------------------
+  const srcBase = () => App.store.get('wcag-src-base', '');
+  function sourceLabel(src) {
+    if (!src) return '';
+    if (!src.file) return src.component ? `${t('srcComponent')} ${src.component}` : '';
+    const pos = src.line ? `:${src.line}${src.column ? ':' + src.column : ''}` : '';
+    return src.via === 'html' ? `${t('srcHtml')} ${src.file}${pos ? ' · ' + t('srcLine', src.line) : ''}` : `${src.file}${pos}`;
+  }
+  // Link al file nel repository (GitHub, GitLab, Bitbucket…): base + percorso + #Lriga
+  function sourceLink(src) {
+    const base = srcBase();
+    if (!src || !src.file || src.via === 'html' || src.url || !/^https?:\/\/[^\s]+$/i.test(base)) return null;
+    return base.replace(/\/?$/, '/') + src.file.split('/').map(encodeURIComponent).join('/') + (src.line ? '#L' + src.line : '');
+  }
+  function renderSource(src) {
+    if (!src && !App.reportTraced) return '';
+    if (!src) return `<div class="ins-source"><h5>${esc(t('srcTitle'))}</h5><p class="hint">${esc(t('srcNone'))}</p></div>`;
+    const link = sourceLink(src);
+    const label = sourceLabel(src);
+    const chain = src.components && src.components.length ? src.components.slice().reverse().join(' › ') : (src.component || '');
+    const snip = src.snippet ? `<pre class="src-snippet"><code>${src.snippet.lines.map((l, i) => {
+      const n = src.snippet.start + i;
+      return `<span class="${n === src.snippet.line ? 'hl' : ''}"><span class="ln" aria-hidden="true">${n}</span>${esc(l)}</span>`;
+    }).join('\n')}</code></pre>` : '';
+    return `<div class="ins-source"><h5>${esc(t('srcTitle'))}</h5>
+      <dl class="ins-grid">
+        ${src.file ? `<dt>${esc(t('srcFile'))}</dt><dd>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer"><code>${esc(label)}</code></a>` : `<code>${esc(label)}</code>`}
+          <button type="button" class="secondary small" data-copy="${esc(label)}">${esc(t('srcCopy'))}</button></dd>` : ''}
+        ${src.url ? `<dt>URL</dt><dd><code class="break">${esc(src.url)}</code></dd>` : ''}
+        ${chain ? `<dt>${esc(t('srcComponents'))}</dt><dd>${esc(chain)}</dd>` : ''}
+        ${src.fn ? `<dt>${esc(t('srcFunction'))}</dt><dd><code>${esc(src.fn)}</code></dd>` : ''}
+        <dt>${esc(t('srcVia'))}</dt><dd>${esc(t('srcVia_' + src.via))}${src.framework && src.via !== src.framework ? ' · ' + esc(src.framework) : ''}${src.detail === 'component-definition' ? ' · ' + esc(t('srcCompDef')) : ''} · ${esc(t('srcConf_' + src.confidence))}</dd>
+      </dl>${snip}
+      ${src.via === 'stack' && !src.snippet && src.url ? `<p class="hint">${esc(t('srcNoMap'))}</p>` : ''}
+    </div>`;
+  }
+
   const fixText = (r) => (FIXES[r.id] ? FIXES[r.id][App.lang === 'it' ? 0 : 1] : (window.I18N[App.lang]['fix_' + r.id] || t('seeDocs')));
 
   /** HTML del pannello Code Inspector per un elemento. */
@@ -226,6 +263,7 @@
         ${other.length ? `<dt>${esc(t('otherAttrs'))}</dt><dd>${other.map(([k, v]) => `<code>${esc(k)}="${esc(v)}"</code>`).join(' ')}</dd>` : ''}
       </dl>
       ${contrastBox}
+      ${renderSource(node.source)}
       <div class="before-after">
         <div><h5 class="ba-before">${esc(t('codeBefore'))}</h5><pre><code>${esc(node.html)}</code></pre></div>
         <div><h5 class="ba-after">${esc(t('codeAfter'))}</h5>${after ? `<pre><code>${esc(after)}</code></pre>
@@ -237,7 +275,6 @@
         ${after && /\[|…/.test(after) ? `<p class="hint">${esc(t('placeholderNote'))}</p>` : ''}
       </div>
       <div class="refs"><h5>${esc(t('officialRefs'))}</h5><ul>${references(rule).map((r) => `<li><a href="${esc(r.href)}" target="_blank" rel="noopener noreferrer">${esc(r.label)}</a></li>`).join('')}</ul></div>
-      <p class="hint">${esc(t('sourceMapNote'))}</p>
     </div>`;
   }
 
@@ -251,5 +288,5 @@
     if (o) { const [fg, bg] = o.dataset.ccOpen.split('|'); App.store.set('wcag-cc', { fg, bg }); }
   });
 
-  window.Inspector = { render, generateFix, fixText, references };
+  window.Inspector = { render, generateFix, fixText, references, sourceLabel, sourceLink };
 })();

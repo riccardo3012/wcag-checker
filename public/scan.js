@@ -63,7 +63,7 @@
     lastStatus = () => t('analyzing', url);
     statusEl.innerHTML = `<span class="spinner" aria-hidden="true"></span>${esc(lastStatus())}`;
     try {
-      const data = await App.api('POST', '/api/scan', { url, bestPractices: $('#bp').checked });
+      const data = await App.api('POST', '/api/scan', { url, bestPractices: $('#bp').checked, sourceTrace: $('#src-trace').checked });
       load(data, null);
       const s = summary();
       lastStatus = () => t('done', s.rules, s.elements);
@@ -84,6 +84,7 @@
   function load(data, src) {
     report = { incomplete: [], scannedAt: new Date().toISOString(), engine: '', standard: 'WCAG 2.1 A/AA', durationMs: 0, ...data };
     source = src;
+    App.reportTraced = !!report.sourceTrace;
     selectedTickets = new Set(report.violations.map((r) => 'rule:' + r.id));
     pageTests = []; // i casi di test della pagina precedente non devono comparire nel nuovo report
     ticketEdits = new Map();
@@ -238,6 +239,7 @@
       <li class="el ${el.screenshot ? 'has-shot' : ''}">
         <div>
           <div class="sel"><strong>${esc(t('element'))}:</strong> ${esc(el.selector)}</div>
+          ${el.source && Inspector.sourceLabel(el.source) ? `<div class="sel src-line"><strong>${esc(t('srcFile'))}:</strong> <code>${esc(Inspector.sourceLabel(el.source))}</code>${el.source.component && el.source.file ? ` · ${esc(el.source.component)}` : ''}</div>` : ''}
           <pre><code>${esc(el.html)}</code></pre>
           ${el.summary && el.summary[App.lang] ? `<p class="why">${esc(el.summary[App.lang])}</p>` : ''}
           <details class="ins-toggle" data-rule="${esc(i.kind)}:${esc(i.id)}" data-node="${ni}">
@@ -359,10 +361,18 @@
       const more = r.nodes.length > 10 ? t('tMore', r.nodes.length - 10) : '';
       const block = (code) => '```html\n' + code.trim() + '\n```';
       // 1. Codice in cui si trova il problema (snippet dell'elemento)
+      const srcLine = (src) => {
+        const label = Inspector.sourceLabel(src);
+        if (!label) return null;
+        const link = Inspector.sourceLink(src);
+        const comp = src.component && src.file ? ` (${t('srcComponent')} ${src.component})` : '';
+        return `${t('tSourceFile')}: ${link ? `[\`${label}\`](${link})` : `\`${label}\``}${comp}`;
+      };
       const code = shown.map((n, i) => [
         `**${i + 1}.** ${t('tSelector')}: \`${n.selector}\`${n.inspect && n.inspect.xpath ? ` · XPath: \`${n.inspect.xpath}\`` : ''}`,
+        srcLine(n.source),
         block(n.html),
-      ].join('\n')).join('\n\n');
+      ].filter(Boolean).join('\n')).join('\n\n');
       // 2. Regola WCAG violata
       const rule = [
         ...(r.criteria.length ? r.criteria.map((c) => `- WCAG 2.1 **${c} ${critName(c)}** (${t('level')} ${CRITERIA[c] ? CRITERIA[c].level : ''}) – ${wcagLink(c)}`) : [`- ${t('bestPractice')}`]),
@@ -453,6 +463,8 @@
   });
   $('#tk-all').addEventListener('click', () => { allTicketKeys().forEach((k) => selectedTickets.add(k)); renderTickets(); });
   $('#tk-none').addEventListener('click', () => { selectedTickets.clear(); renderTickets(); });
+  $('#src-base').value = store.get('wcag-src-base', '');
+  $('#src-base').addEventListener('change', () => { store.set('wcag-src-base', $('#src-base').value.trim()); renderTickets(); });
   $('#gh-repo').value = store.get('wcag-gh-repo', '');
   $('#gh-repo').addEventListener('change', () => { store.set('wcag-gh-repo', $('#gh-repo').value.trim()); renderTickets(); });
 
@@ -570,13 +582,14 @@
     App.download(baseName() + '.json', JSON.stringify(clean, null, 2), 'application/json');
   });
   $('#btn-csv').addEventListener('click', () => {
-    const rows = [t('csvHead2')];
+    const rows = [[...t('csvHead2'), t('srcFile'), t('srcComponents')]];
     for (const i of [...report.violations, ...report.incomplete]) {
       for (const el of i.nodes) {
         const p = principleOf(i);
         rows.push([i.kind === 'violation' ? t('csvViolation') : t('csvIncomplete'), t('imp_' + i.impact), p ? PRINCIPLES[p][App.lang] : '', i.criteria.join(' '), i.id,
           ruleText(i).title, el.selector, el.inspect ? el.inspect.xpath : '', el.inspect ? el.inspect.accName : '', el.html.replace(/\s+/g, ' '),
-          (el.summary && el.summary[App.lang] || '').replace(/\s+/g, ' '), Inspector.fixText(i), (Inspector.generateFix(i, el) || '').replace(/\s+/g, ' ')]);
+          (el.summary && el.summary[App.lang] || '').replace(/\s+/g, ' '), Inspector.fixText(i), (Inspector.generateFix(i, el) || '').replace(/\s+/g, ' '),
+          Inspector.sourceLabel(el.source), el.source && el.source.components ? el.source.components.slice().reverse().join(' > ') : '']);
       }
     }
     App.download(baseName() + '.csv', App.toCsv(rows), 'text/csv;charset=utf-8');

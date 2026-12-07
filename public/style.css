@@ -542,3 +542,11 @@ body.ro .ro-hide { display: none !important; }
 .kv dt { font-weight: 600; }
 .kv dd { margin: 0; }
 .actions-cell { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* --- v0.5: codice sorgente --- */
+.ins-source { margin: 12px 0; }
+.src-line code { word-break: break-all; }
+.src-snippet { counter-reset: none; font-size: .82rem; }
+.src-snippet .ln { display: inline-block; min-width: 3.2em; color: var(--muted); user-select: none; }
+.src-snippet .hl { background: color-mix(in srgb, var(--focus) 35%, transparent); display: inline-block; min-width: 100%; }
+code.break { word-break: break-all; }

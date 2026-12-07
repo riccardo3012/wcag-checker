@@ -64,6 +64,11 @@
             <input type="checkbox" id="bp" name="bp">
             <label for="bp" data-i18n="bpLabel">Includi anche le buone pratiche (non obbligatorie per WCAG)</label>
           </p>
+          <p class="check">
+            <input type="checkbox" id="src-trace" name="src-trace" checked aria-describedby="src-trace-h">
+            <label for="src-trace" data-i18n="srcTraceLabel">Risali al codice sorgente (file, componente e riga)</label>
+          </p>
+          <p id="src-trace-h" class="hint" data-i18n="srcTraceHint">Usa l'HTML del server, le source map pubblicate e le informazioni di sviluppo dei framework (React, Vue, Svelte, Angular).</p>
           <p id="url-error" class="error" role="alert" hidden></p>
         </form>
       </div>
@@ -147,6 +152,9 @@
             <label for="gh-repo" data-i18n="ghRepo">Repository GitHub (facoltativo)</label>
             <input id="gh-repo" type="text" placeholder="organizzazione/repository" data-i18n-ph="ghRepoPh" aria-describedby="gh-hint" autocomplete="off" spellcheck="false">
             <p id="gh-hint" class="hint" data-i18n="ghHint">Se lo indichi, ogni ticket avrà un pulsante per aprire la issue già compilata su GitHub.</p>
+            <label for="src-base" data-i18n="srcBase">Indirizzo dei file nel repository (facoltativo)</label>
+            <input id="src-base" type="url" placeholder="https://github.com/organizzazione/repository/blob/main/" aria-describedby="src-base-h" autocomplete="off" spellcheck="false">
+            <p id="src-base-h" class="hint" data-i18n="srcBaseHint">Se lo indichi, i file sorgente nei ticket e nel Code Inspector diventano link alla riga nel repository.</p>
           </div>
           <div class="toolbar">
             <button type="button" class="secondary" id="tk-all" data-i18n="selectAll">Seleziona tutti</button>
