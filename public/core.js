@@ -56,9 +56,11 @@
     else if (body !== undefined) { init.body = JSON.stringify(body); init.headers['Content-Type'] = 'application/json'; }
     const res = await fetch(path, init);
     const data = await res.json().catch(() => ({}));
+    // Sessione scaduta o chiusa: torna alla schermata di accesso.
+    if (res.status === 401 && !path.startsWith('/api/auth/') && App.onSignedOut) App.onSignedOut();
     if (!res.ok) {
       const e = new Error(App.errorText(data.error || 'generic', data.detail));
-      e.code = data.error; e.detail = data.detail;
+      e.code = data.error; e.detail = data.detail; e.data = data;
       throw e;
     }
     return data;
@@ -172,10 +174,11 @@
       tog.setAttribute('aria-expanded', String(open));
       $('.main-nav').classList.toggle('open', open);
     });
-    window.addEventListener('hashchange', onHash);
-    App.loadProjects();
-    onHash();
+    window.addEventListener('hashchange', () => { if (App.user) onHash(); });
+    // Prima l'accesso (auth.js), poi le viste.
+    App.boot(() => { App.loadProjects(); onHash(); });
   };
+  App.refreshView = () => onHash();
 
   // Piccoli componenti
   App.badge = (cls, text) => `<span class="badge ${esc(cls)}">${esc(text)}</span>`;

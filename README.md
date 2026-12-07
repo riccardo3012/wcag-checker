@@ -33,7 +33,18 @@ Con Docker e **PostgreSQL** (app + database già configurati):
 docker compose up -d
 ```
 
-Test automatici: `npm test` (pagina con errori noti + test di sicurezza; solo sicurezza: `npm run test:security`).
+Test automatici: `npm test` (pagina con errori noti, test di sicurezza e di accesso; solo sicurezza: `npm run test:security`).
+
+## Accesso e utenti
+
+L'app richiede l'accesso con nome utente e password.
+
+- **Primo avvio:** se non ci sono utenti, nella console del server compare un **codice di configurazione**. Apri l'app: la schermata "Configurazione iniziale" chiede il codice e crea l'account amministratore. In alternativa (es. Docker/cloud) imposta `ADMIN_USERNAME` e `ADMIN_PASSWORD`: l'amministratore viene creato all'avvio.
+- **Ruoli:** *Amministratore* (tutto + gestione utenti nella pagina **Utenti**), *Editor* (scansioni, salvataggi, casi di test, user flow), *Lettore* (consulta archivio, casi di test e dashboard e può fare scansioni, ma non salva né modifica).
+- Ogni utente cambia nome e password dalla pagina **Il mio account** (clic sul proprio nome in alto). Cambiando ruolo, password o disattivando un utente le sue sessioni aperte vengono chiuse.
+- **Password dimenticata** dell'amministratore: dalla cartella dell'app `npm run users -- reset <nome-utente>` stampa una nuova password. Altri comandi: `npm run users -- list`, `npm run users -- add <nome-utente> [admin|editor|viewer]`.
+
+Le scansioni salvate e i casi di test registrano chi li ha creati o modificati.
 
 ## Database
 
@@ -79,8 +90,16 @@ Interfaccia in italiano e inglese (pulsanti IT/EN), utilizzabile da smartphone.
 | `ALLOW_PRIVATE_HOSTS` | 0 | `1` permette localhost e reti interne (sviluppo, intranet, sito demo) |
 | `ENABLE_DEMO_SITE` | 1 | `0` disattiva il sito dimostrativo su `/demo-site/` |
 | `SCAN_PROXY` | – | Proxy in uscita per i browser (usa anche `HTTPS_PROXY`) |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | – | Se non ci sono utenti, crea all'avvio questo amministratore (invece del codice di configurazione) |
+| `SETUP_CODE` | casuale | Codice di configurazione fisso per il primo avvio |
+| `SESSION_DAYS` | 7 | Durata della sessione senza attività (giorni) |
+| `TRUST_PROXY` | – | Dietro un proxy HTTPS (hosting cloud): `1` per riconoscere https e l'IP reale del client |
+| `COOKIE_SECURE` | auto | `1` forza il cookie di sessione solo su HTTPS (automatico con `TRUST_PROXY` e https) |
+| `LOGIN_MAX_ATTEMPTS` | 10 | Tentativi di accesso falliti in 15 minuti (per IP e per utente) prima del blocco temporaneo |
 
 ## Sicurezza
+
+- **Accesso:** password salvate con scrypt; sessione in un cookie `HttpOnly`, `SameSite=Strict` (nel database solo l'impronta del token); richieste di modifica accettate solo dalla stessa origine; blocco temporaneo dopo troppi tentativi falliti. Per l'uso in rete pubblicare l'app dietro HTTPS.
 
 - **Rete (SSRF):** con `ALLOW_PRIVATE_HOSTS=0` (predefinito) tutto il traffico dei browser passa da un proxy di controllo interno: per ogni connessione (pagina, redirect, immagini, script, fetch, WebSocket) il nome viene risolto e sono ammessi solo indirizzi pubblici; la connessione va all'indirizzo verificato. WebRTC fuori dal proxy è disattivato. Con un proxy aziendale (`SCAN_PROXY`) il nome verificato viene passato al proxy, che risolve di nuovo: la rete del proxy va protetta a sua volta.
 - **Report salvati:** i report inviati all'archivio vengono ricostruiti con tipi e formati rigidi (anche in lettura), quindi non possono introdurre HTML nell'interfaccia.
@@ -93,6 +112,6 @@ Interfaccia in italiano e inglese (pulsanti IT/EN), utilizzabile da smartphone.
 - Reflow (1.4.10): lo scorrimento orizzontale è una violazione solo a 320px CSS (usa zoom 400% nel multi-ambiente); a larghezze maggiori, come lo smartphone a 390px, è segnalato come "da verificare".
 - Il codice corretto è una proposta: i testi tra parentesi quadre sono segnaposto.
 - Risalire a file sorgente e riga (source map / repository) non è ancora implementato.
-- Nessuna autenticazione: chi raggiunge l'app vede e modifica tutti i dati. Per uso in rete metterla dietro un accesso protetto.
+- Tutti gli utenti vedono gli stessi progetti: i ruoli limitano cosa si può modificare, non quali progetti si vedono.
 - I valori digitati nei flussi (comprese le password) sono salvati in chiaro nel database: usare credenziali di test.
 - I ticket non vengono creati via API: si esportano o si aprono già compilati su GitHub.

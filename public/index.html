@@ -21,7 +21,12 @@
         <a href="#/matrix" data-view="matrix" data-i18n="navMatrix">Multi-ambiente</a>
         <a href="#/contrast" data-view="contrast" data-i18n="navContrast">Contrasto</a>
         <a href="#/dashboard" data-view="dashboard" data-i18n="navDashboard">Dashboard</a>
+        <a href="#/users" data-view="users" data-i18n="navUsers" class="admin-only">Utenti</a>
       </nav>
+      <div class="user-box" id="user-box" hidden>
+        <a href="#/account" id="user-link" data-view="account"></a>
+        <button type="button" class="secondary small" id="logout-btn" data-i18n="logout">Esci</button>
+      </div>
       <div class="lang" role="group" aria-label="Lingua / Language">
         <button type="button" class="lang-btn" data-lang="it" aria-pressed="true" lang="it">IT<span class="sr"> – Italiano</span></button>
         <button type="button" class="lang-btn" data-lang="en" aria-pressed="false" lang="en">EN<span class="sr"> – English</span></button>
@@ -30,6 +35,19 @@
   </header>
 
   <main id="main" class="wrap">
+    <!-- ===================== ACCESSO ===================== -->
+    <section id="auth-screen" class="auth-screen" hidden aria-labelledby="auth-title">
+      <div class="card-box auth-box">
+        <h1 id="auth-title" tabindex="-1"></h1>
+        <p id="auth-intro"></p>
+        <form id="auth-form" novalidate>
+          <div id="auth-fields"></div>
+          <p id="auth-error" class="error" role="alert" hidden></p>
+          <button type="submit" id="auth-submit"></button>
+        </form>
+      </div>
+    </section>
+
     <!-- ===================== SCANSIONE ===================== -->
     <section class="view" id="view-scan" aria-labelledby="scan-title">
       <div class="scan-box">
@@ -60,7 +78,7 @@
             <p class="meta" id="report-meta"></p>
           </div>
           <div class="actions">
-            <button type="button" id="btn-save" data-i18n="saveScan">Salva nell'archivio</button>
+            <button type="button" id="btn-save" class="ro-hide" data-i18n="saveScan">Salva nell'archivio</button>
             <button type="button" class="secondary" id="btn-pdf" data-i18n="downloadPdf">Scarica PDF</button>
             <button type="button" class="secondary" id="btn-print" data-i18n="print">Stampa</button>
             <button type="button" class="secondary" id="btn-json">JSON</button>
@@ -149,6 +167,20 @@
       </section>
     </section>
 
+    <!-- ===================== ACCOUNT ===================== -->
+    <section class="view" id="view-account" hidden aria-labelledby="account-title">
+      <h1 id="account-title" data-i18n="accountTitle">Il mio account</h1>
+      <div id="account-body"></div>
+    </section>
+
+    <!-- ===================== UTENTI ===================== -->
+    <section class="view" id="view-users" hidden aria-labelledby="users-title">
+      <h1 id="users-title" data-i18n="usersTitle">Utenti</h1>
+      <p data-i18n="usersIntro">Chi può accedere all'app e con quale ruolo.</p>
+      <div class="toolbar"><button type="button" id="usr-new" data-i18n="usrNew">Nuovo utente</button></div>
+      <div id="users-list"></div>
+    </section>
+
     <!-- ===================== ARCHIVIO ===================== -->
     <section class="view" id="view-archive" hidden aria-labelledby="archive-title">
       <h1 id="archive-title" data-i18n="archiveTitle">Archivio scansioni</h1>
@@ -177,8 +209,8 @@
       <h1 id="tests-title" data-i18n="testsTitle">Casi di test</h1>
       <p data-i18n="testsIntro">Gestisci i casi di test manuali di accessibilità: precondizioni, step, risultato atteso ed effettivo, evidenze, ambiente, tester e data di esecuzione.</p>
       <div class="toolbar">
-        <button type="button" id="tc-new" data-i18n="tcNew">Nuovo caso di test</button>
-        <button type="button" class="secondary" id="tc-generate" data-i18n="tcGenerate">Genera dai criteri WCAG</button>
+        <button type="button" id="tc-new" class="ro-hide" data-i18n="tcNew">Nuovo caso di test</button>
+        <button type="button" class="secondary ro-hide" id="tc-generate" data-i18n="tcGenerate">Genera dai criteri WCAG</button>
         <button type="button" class="secondary" id="tc-csv" data-i18n="tcExport">Esporta CSV</button>
       </div>
       <div class="filter-row" role="group" aria-label="Filtri" data-i18n-aria="filters">
@@ -198,7 +230,7 @@
     <section class="view" id="view-flows" hidden aria-labelledby="flows-title">
       <h1 id="flows-title" data-i18n="flowsTitle">User flow</h1>
       <p data-i18n="flowsIntro">Registra un percorso utente (click, testo, tasti, scroll, navigazione) e inserisci checkpoint di scansione: a ogni checkpoint lo strumento analizza lo stato della pagina in quel momento, compresi focus nelle modali e messaggi non annunciati.</p>
-      <div id="flow-recorder" class="card-box">
+      <div id="flow-recorder" class="card-box ro-hide">
         <h2 data-i18n="recTitle">Nuova registrazione</h2>
         <form id="rec-form" class="row wrap-row">
           <label for="rec-url" class="sr" data-i18n="urlLabel">Indirizzo</label>
@@ -280,8 +312,8 @@
         <div><label for="db-project" data-i18n="project">Progetto</label> <select id="db-project"></select></div>
         <div><label for="db-release" data-i18n="release">Release</label> <select id="db-release"></select></div>
         <span class="spacer"></span>
-        <button type="button" class="secondary" id="db-demo" data-i18n="loadDemo">Carica dati dimostrativi</button>
-        <button type="button" class="secondary" id="db-demo-rm" data-i18n="removeDemo">Rimuovi dati dimostrativi</button>
+        <button type="button" class="secondary ro-hide" id="db-demo" data-i18n="loadDemo">Carica dati dimostrativi</button>
+        <button type="button" class="secondary ro-hide" id="db-demo-rm" data-i18n="removeDemo">Rimuovi dati dimostrativi</button>
       </div>
       <div id="dash-body"></div>
     </section>
@@ -330,7 +362,9 @@
   <script src="wcag-data.js"></script>
   <script src="i18n.js"></script>
   <script src="i18n-v3.js"></script>
+  <script src="i18n-v5.js"></script>
   <script src="core.js"></script>
+  <script src="auth.js"></script>
   <script src="color.js"></script>
   <script src="charts.js"></script>
   <script src="inspector.js"></script>

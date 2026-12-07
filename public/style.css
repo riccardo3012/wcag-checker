@@ -194,7 +194,7 @@ a.button {
   border: 2px solid var(--primary); color: var(--primary); text-decoration: none; font-size: .9rem;
 }
 button, a.button, select { min-height: 40px; }
-input[type="text"], select, textarea {
+input[type="text"], input[type="password"], select, textarea {
   font: inherit; padding: 8px 10px; border: 2px solid var(--border); border-radius: 8px;
   background: var(--bg); color: var(--text); max-width: 100%;
 }
@@ -277,7 +277,7 @@ dialog::backdrop { background: rgb(0 0 0 / .5); }
 .dialog-inner { padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 6px; }
 .dialog-inner label { font-weight: 600; margin-top: 8px; }
 .dialog-inner textarea { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .85rem; width: 100%; resize: vertical; }
-.dialog-inner input[type="text"] { width: 100%; }
+.dialog-inner input[type="text"], .dialog-inner input[type="password"] { width: 100%; }
 .dialog-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .dialog-head h2 { font-size: 1.2rem; }
 .icon-btn { background: transparent; color: var(--text); border: 2px solid var(--border); min-width: 44px; min-height: 44px; padding: 0; }
@@ -292,7 +292,7 @@ dialog::backdrop { background: rgb(0 0 0 / .5); }
   h1 { font-size: 1.35rem; }
   .scan-box { padding: 16px; margin: 16px 0; }
   .row button { flex: 1 1 100%; min-height: 48px; }
-  input[type="url"], input[type="text"], select, textarea { font-size: 16px; } /* evita lo zoom automatico su iOS */
+  input[type="url"], input[type="text"], input[type="password"], select, textarea { font-size: 16px; } /* evita lo zoom automatico su iOS */
   .tagline { display: none; }
   .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .card { padding: 10px; }
@@ -525,3 +525,20 @@ ul.plain { list-style: none; padding: 0; } ul.plain li { padding: 6px 0; border-
   .brand { font-size: 1rem; }
 }
 @media print { .site-header, .toast, .nav-toggle { display: none !important; } }
+
+/* --- v0.5: accesso, utenti --- */
+body.signed-out .main-nav, body.signed-out #nav-toggle, body.signed-out .view { display: none !important; }
+body:not(.is-admin) .admin-only { display: none !important; }
+body.ro .ro-hide { display: none !important; }
+.auth-screen { display: flex; justify-content: center; padding: 32px 0; }
+.auth-screen[hidden] { display: none; }
+.auth-box { width: 100%; max-width: 420px; }
+.auth-box h1 { font-size: 1.4rem; margin-bottom: 8px; }
+.auth-box button[type="submit"] { width: 100%; margin-top: 8px; }
+.user-box { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.user-box[hidden] { display: none; }
+.user-box a { color: var(--text); font-weight: 500; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 12px 0; }
+.kv dt { font-weight: 600; }
+.kv dd { margin: 0; }
+.actions-cell { display: flex; flex-wrap: wrap; gap: 6px; }

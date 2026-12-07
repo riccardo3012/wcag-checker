@@ -1,13 +1,14 @@
 {
   "name": "wcag-checker",
-  "version": "0.4.3",
+  "version": "0.5.0",
   "description": "Scanner di accessibilità WCAG 2.1 via URL",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "demo": "node -e \"process.env.ALLOW_PRIVATE_HOSTS='1';require('./server')\"",
-    "test": "node test/run-fixture.js && node test/security.js",
-    "test:security": "node test/security.js"
+    "test": "node test/run-fixture.js && node test/security.js && node test/auth.js",
+    "test:security": "node test/security.js",
+    "users": "node scripts/users.js"
   },
   "license": "UNLICENSED",
   "dependencies": {

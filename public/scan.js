@@ -299,7 +299,7 @@
     const crits = Object.keys(CRITERIA).sort(cmpCrit);
     box.innerHTML = `
       <div class="toolbar">
-        <button type="button" id="pt-generate">${esc(t(pageTests.length ? 'ptGenerateMissing' : 'ptGenerate'))}</button>
+        <button type="button" id="pt-generate" class="ro-hide">${esc(t(pageTests.length ? 'ptGenerateMissing' : 'ptGenerate'))}</button>
         <a class="button secondary" href="#/tests">${esc(t('ptOpenAll'))}</a>
       </div>
       <p class="hint">${esc(t('ptScope', testScope().project, testScope().release))}</p>

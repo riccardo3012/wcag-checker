@@ -1,0 +1,58 @@
+/* Testi aggiuntivi v0.5 (accesso e utenti, source map, WCAG 2.2, documenti collegati, verifica guidata). */
+(() => {
+  const it = {
+    // Accesso
+    navUsers: 'Utenti', logout: 'Esci', saved: 'Salvato.',
+    loginTitle: 'Accedi a WCAG Checker', loginIntro: 'Inserisci le tue credenziali.', loginBtn: 'Accedi',
+    setupTitle: 'Configurazione iniziale', setupIntro: 'Non ci sono ancora utenti. Crea l\'account amministratore: il codice di configurazione è stampato nella finestra in cui hai avviato il server.',
+    setupBtn: 'Crea amministratore e accedi', setupCode: 'Codice di configurazione', setupCodeHint: 'Lo trovi nella console del server ("CODICE DI CONFIGURAZIONE").',
+    username: 'Nome utente', usernameHint: 'Minuscole, numeri e . _ - @ (2–64 caratteri).', fullName: 'Nome e cognome', password: 'Password',
+    passwordHint: 'Almeno 8 caratteri.', sessionExpired: 'Sessione scaduta: accedi di nuovo.',
+    accountTitle: 'Il mio account', role: 'Ruolo', changePassword: 'Cambia password', currentPassword: 'Password attuale', newPassword: 'Nuova password',
+    passwordChanged: 'Password cambiata. Le altre sessioni aperte sono state chiuse.',
+    role_admin: 'Amministratore', role_editor: 'Editor', role_viewer: 'Lettore',
+    roleDesc_admin: 'tutto, compresa la gestione degli utenti', roleDesc_editor: 'scansioni, salvataggi, casi di test e user flow', roleDesc_viewer: 'consulta i dati e fa scansioni, senza salvare o modificare',
+    usersTitle: 'Utenti', usersIntro: 'Chi può accedere all\'app e con quale ruolo. Cambiando ruolo o disattivando un utente, le sue sessioni aperte vengono chiuse.',
+    usrNew: 'Nuovo utente', usrCreate: 'Crea utente', usrCreated: (u) => `Utente "${u}" creato. Comunicagli la password temporanea: potrà cambiarla dal suo account.`,
+    usrState: 'Stato', usrActive: 'Attivo', usrDisabled: 'Disattivato', usrLastLogin: 'Ultimo accesso', usrYou: 'tu', usrReset: 'Reimposta password',
+    usrResetHint: 'Comunicala all\'utente: potrà cambiarla dal suo account. Le sue sessioni aperte vengono chiuse.',
+    usrTempPassword: 'Password temporanea', usrTempPasswordHint: 'Almeno 8 caratteri. L\'utente potrà cambiarla dal suo account.',
+    usrConfirmDelete: (u) => `Eliminare l'utente "${u}"? I dati che ha salvato restano.`,
+    err_unauthenticated: 'Accesso richiesto.', err_bad_login: 'Nome utente o password non corretti.',
+    err_too_many_attempts: 'Troppi tentativi non riusciti. Riprova tra 15 minuti.', err_forbidden: 'Il tuo ruolo non permette questa operazione.',
+    err_bad_origin: 'Richiesta rifiutata: proviene da un altro sito.', err_weak_password: 'La password deve avere almeno 8 caratteri.',
+    err_bad_username: 'Nome utente non valido: usa minuscole, numeri e . _ - @ (2–64 caratteri).', err_bad_role: 'Ruolo non valido.',
+    err_user_exists: 'Esiste già un utente con questo nome.', err_last_admin: 'Deve restare almeno un amministratore attivo.',
+    err_cannot_disable_self: 'Non puoi disattivare il tuo account.', err_cannot_delete_self: 'Non puoi eliminare il tuo account.',
+    err_wrong_password: 'La password attuale non è corretta.', err_setup_done: 'La configurazione è già stata completata: accedi.',
+    err_bad_setup_code: 'Codice di configurazione non corretto.', savedBy: (n) => `salvata da ${n}`,
+  };
+  const en = {
+    navUsers: 'Users', logout: 'Sign out', saved: 'Saved.',
+    loginTitle: 'Sign in to WCAG Checker', loginIntro: 'Enter your credentials.', loginBtn: 'Sign in',
+    setupTitle: 'Initial setup', setupIntro: 'There are no users yet. Create the administrator account: the setup code is printed in the window where you started the server.',
+    setupBtn: 'Create administrator and sign in', setupCode: 'Setup code', setupCodeHint: 'Find it in the server console ("CODICE DI CONFIGURAZIONE").',
+    username: 'Username', usernameHint: 'Lowercase letters, digits and . _ - @ (2–64 characters).', fullName: 'Full name', password: 'Password',
+    passwordHint: 'At least 8 characters.', sessionExpired: 'Session expired: please sign in again.',
+    accountTitle: 'My account', role: 'Role', changePassword: 'Change password', currentPassword: 'Current password', newPassword: 'New password',
+    passwordChanged: 'Password changed. Your other open sessions were signed out.',
+    role_admin: 'Administrator', role_editor: 'Editor', role_viewer: 'Viewer',
+    roleDesc_admin: 'everything, including user management', roleDesc_editor: 'scans, saving, test cases and user flows', roleDesc_viewer: 'views data and runs scans, without saving or editing',
+    usersTitle: 'Users', usersIntro: 'Who can access the app and with which role. Changing a role or disabling a user signs out their open sessions.',
+    usrNew: 'New user', usrCreate: 'Create user', usrCreated: (u) => `User "${u}" created. Give them the temporary password: they can change it from their account.`,
+    usrState: 'Status', usrActive: 'Active', usrDisabled: 'Disabled', usrLastLogin: 'Last sign-in', usrYou: 'you', usrReset: 'Reset password',
+    usrResetHint: 'Give it to the user: they can change it from their account. Their open sessions are signed out.',
+    usrTempPassword: 'Temporary password', usrTempPasswordHint: 'At least 8 characters. The user can change it from their account.',
+    usrConfirmDelete: (u) => `Delete user "${u}"? The data they saved is kept.`,
+    err_unauthenticated: 'Please sign in.', err_bad_login: 'Wrong username or password.',
+    err_too_many_attempts: 'Too many failed attempts. Try again in 15 minutes.', err_forbidden: 'Your role does not allow this action.',
+    err_bad_origin: 'Request refused: it comes from another site.', err_weak_password: 'The password must be at least 8 characters.',
+    err_bad_username: 'Invalid username: use lowercase letters, digits and . _ - @ (2–64 characters).', err_bad_role: 'Invalid role.',
+    err_user_exists: 'A user with this name already exists.', err_last_admin: 'At least one active administrator must remain.',
+    err_cannot_disable_self: 'You cannot disable your own account.', err_cannot_delete_self: 'You cannot delete your own account.',
+    err_wrong_password: 'The current password is wrong.', err_setup_done: 'Setup is already complete: please sign in.',
+    err_bad_setup_code: 'Wrong setup code.', savedBy: (n) => `saved by ${n}`,
+  };
+  Object.assign(window.I18N.it, it);
+  Object.assign(window.I18N.en, en);
+})();

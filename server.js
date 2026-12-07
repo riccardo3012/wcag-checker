@@ -11,14 +11,38 @@ const { compareReports } = require('./lib/compare');
 const testcases = require('./lib/testcases');
 const flowsLib = require('./lib/flows');
 const dashboard = require('./lib/dashboard');
+const auth = require('./lib/auth');
 
 const PORT = Number(process.env.PORT || 3000);
 const MAX_CONCURRENT = Number(process.env.MAX_CONCURRENT_SCANS || 2);
 
 const app = express();
+app.disable('x-powered-by');
+// Dietro un proxy HTTPS (es. hosting cloud): TRUST_PROXY=1 per riconoscere https e l'IP del client.
+if (process.env.TRUST_PROXY) app.set('trust proxy', /^\d+$/.test(process.env.TRUST_PROXY) ? Number(process.env.TRUST_PROXY) : process.env.TRUST_PROXY);
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  if (!req.path.startsWith('/demo-site')) res.setHeader('X-Frame-Options', 'DENY');
+  next();
+});
 app.use(express.json({ limit: '25mb' })); // i report salvati includono le schermate
 app.use(express.static(path.join(__dirname, 'public')));
 if (process.env.ENABLE_DEMO_SITE !== '0') app.use('/demo-site', express.static(path.join(__dirname, 'demo-site')));
+
+// --- Accesso: tutte le API (tranne login e stato) richiedono un utente --------------------
+// I lettori (viewer) possono consultare e fare scansioni, ma non salvare o modificare.
+const VIEWER_WRITES = new Set(['/api/scan', '/api/matrix', '/api/pdf']);
+app.use(['/api', '/evidence'], auth.attachUser(), (req, res, next) => {
+  if (!auth.sameOrigin(req)) return res.status(403).json({ error: 'bad_origin' });
+  const full = req.baseUrl + req.path;
+  if (full.startsWith('/api/auth/') || full === '/api/health') return next();
+  if (!req.user) return res.status(401).json({ error: 'unauthenticated' });
+  if (full.startsWith('/api/users') && !auth.hasRole(req.user, 'admin')) return res.status(403).json({ error: 'forbidden' });
+  const write = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
+  if (write && !VIEWER_WRITES.has(full) && !auth.hasRole(req.user, 'editor')) return res.status(403).json({ error: 'forbidden' });
+  return next();
+});
 
 // --- Coda per limitare i browser aperti contemporaneamente -------------------------
 let running = 0;
@@ -29,8 +53,9 @@ async function limited(fn) { await acquire(); try { return await fn(); } finally
 
 // --- Lavori lunghi (matrice, riproduzione flussi) -------------------------------------
 const jobs = new Map();
-function startJob(kind, fn) {
+function startJob(kind, fn, user) {
   const job = { id: db.newId('job'), kind, status: 'running', done: 0, total: 0, startedAt: Date.now() };
+  Object.defineProperty(job, 'owner', { value: user ? user.id : null, enumerable: false });
   jobs.set(job.id, job);
   limited(() => fn((done, total) => { job.done = done; job.total = total; }))
     .then((result) => { job.status = 'done'; job.result = result; })
@@ -40,7 +65,7 @@ function startJob(kind, fn) {
 }
 app.get('/api/jobs/:id', (req, res) => {
   const j = jobs.get(req.params.id);
-  if (!j) return res.status(404).json({ error: 'not_found' });
+  if (!j || (j.owner && j.owner !== req.user.id && !auth.hasRole(req.user, 'admin'))) return res.status(404).json({ error: 'not_found' });
   res.json(j);
 });
 
@@ -49,13 +74,54 @@ const wrap = (fn) => async (req, res) => {
     const out = await fn(req, res);
     if (out !== undefined && !res.headersSent) res.json(out);
   } catch (err) {
-    if (err.userFacing) return res.status(422).json({ error: err.code, detail: err.detail });
+    if (err.userFacing) return res.status(err.status || 422).json({ error: err.code, detail: err.detail });
     console.error('[api]', req.method, req.path, err);
     res.status(500).json({ error: 'internal' });
   }
 };
 const notFound = (res) => res.status(404).json({ error: 'not_found' });
 const str = (v, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+// --- Accesso e utenti ----------------------------------------------------------------------
+const clientIp = (req) => req.ip || req.socket.remoteAddress || '';
+app.get('/api/auth/me', wrap(async (req, res) => {
+  if (!req.user) return res.status(401).json({ error: 'unauthenticated', setup: await auth.needsSetup() });
+  const { sessionId, ...user } = req.user;
+  return { user };
+}));
+app.post('/api/auth/login', wrap(async (req, res) => {
+  const r = await auth.login(req.body?.username, req.body?.password, clientIp(req));
+  auth.setSessionCookie(req, res, r.token, r.expires);
+  return { user: r.user };
+}));
+app.post('/api/auth/logout', wrap(async (req, res) => {
+  if (req.user) await auth.logout(req.user.sessionId);
+  auth.clearSessionCookie(req, res);
+  return { ok: true };
+}));
+app.post('/api/auth/setup', wrap(async (req, res) => {
+  const b = req.body || {};
+  const user = await auth.completeSetup({ code: b.code, username: b.username, name: b.name, password: b.password });
+  const r = await auth.login(user.username, b.password, clientIp(req));
+  auth.setSessionCookie(req, res, r.token, r.expires);
+  console.log(`Configurazione completata: amministratore "${user.username}".`);
+  return { user: r.user };
+}));
+app.post('/api/auth/password', wrap(async (req, res) => {
+  if (!req.user) return res.status(401).json({ error: 'unauthenticated' });
+  await auth.changeOwnPassword(req.user, req.body?.current, req.body?.password, req.user.sessionId);
+  return { ok: true };
+}));
+app.patch('/api/auth/me', wrap(async (req, res) => {
+  if (!req.user) return res.status(401).json({ error: 'unauthenticated' });
+  if (typeof req.body?.name !== 'string') return res.status(400).json({ error: 'bad_request' });
+  return auth.updateUser(req.user.id, { name: req.body.name });
+}));
+
+app.get('/api/users', wrap(async () => auth.listUsers()));
+app.post('/api/users', wrap(async (req) => auth.createUser(req.body || {})));
+app.patch('/api/users/:id', wrap(async (req, res) => (await auth.updateUser(req.params.id, req.body || {}, req.user)) || notFound(res)));
+app.delete('/api/users/:id', wrap(async (req, res) => ((await auth.deleteUser(req.params.id, req.user)) ? { ok: true } : notFound(res))));
 
 // --- Scansione singola ------------------------------------------------------------------
 app.post('/api/scan', wrap(async (req, res) => {
@@ -72,7 +138,7 @@ app.post('/api/matrix', wrap(async (req, res) => {
   if (!url) return res.status(400).json({ error: 'empty_url' });
   const combos = (Array.isArray(req.body.combos) ? req.body.combos : [])
     .filter((c) => ENGINES.includes(c.engine) && DEVICES[c.device] && VARIANTS[c.variant]);
-  const job = startJob('matrix', (progress) => scanMatrix(url, combos, { onProgress: progress }));
+  const job = startJob('matrix', (progress) => scanMatrix(url, combos, { onProgress: progress }), req.user);
   return { jobId: job.id };
 }));
 
@@ -88,6 +154,7 @@ app.post('/api/scans', wrap(async (req, res) => {
     notes: str(req.body.notes, 2000),
     pageKey: pageKey(r.finalUrl),
     savedAt: new Date().toISOString(),
+    savedBy: req.user.name,
   };
   await dashboard.scans.put(doc);
   return dashboard.scanSummary(doc);
@@ -97,7 +164,7 @@ app.get('/api/scans', wrap(async (req) => (await dashboard.scans.list({ project:
 // Anche in lettura il report passa dalla validazione (protegge i dati salvati con versioni precedenti).
 const cleanSaved = (s) => s && ({
   ...sanitizeReport(s), id: s.id, name: str(s.name, 120), project: str(s.project, 120), release: str(s.release, 120),
-  notes: str(s.notes, 2000), pageKey: str(s.pageKey, 2048), savedAt: s.savedAt, demo: !!s.demo,
+  notes: str(s.notes, 2000), pageKey: str(s.pageKey, 2048), savedAt: s.savedAt, savedBy: str(s.savedBy, 120), demo: !!s.demo,
 });
 app.get('/api/scans/:id', wrap(async (req, res) => cleanSaved(await dashboard.scans.get(req.params.id)) || notFound(res)));
 app.patch('/api/scans/:id', wrap(async (req, res) => {
@@ -121,12 +188,12 @@ app.get('/api/compare', wrap(async (req, res) => {
 
 // --- Casi di test -------------------------------------------------------------------------------
 app.get('/api/testcases', wrap(async (req) => testcases.list({ project: req.query.project, release: req.query.release, status: req.query.status })));
-app.post('/api/testcases', wrap(async (req) => testcases.create(req.body || {})));
+app.post('/api/testcases', wrap(async (req) => testcases.create(req.body || {}, req.user.name)));
 app.post('/api/testcases/generate', wrap(async (req) => testcases.generate({
-  criteria: req.body.criteria, url: str(req.body.url, 2048), project: str(req.body.project, 120), release: str(req.body.release, 120), lang: req.body.lang === 'en' ? 'en' : 'it',
+  criteria: req.body.criteria, url: str(req.body.url, 2048), project: str(req.body.project, 120), release: str(req.body.release, 120), lang: req.body.lang === 'en' ? 'en' : 'it', by: req.user.name,
 })));
 app.get('/api/testcases/:id', wrap(async (req, res) => (await testcases.get(req.params.id)) || notFound(res)));
-app.put('/api/testcases/:id', wrap(async (req, res) => (await testcases.update(req.params.id, req.body || {})) || notFound(res)));
+app.put('/api/testcases/:id', wrap(async (req, res) => (await testcases.update(req.params.id, req.body || {}, req.user.name)) || notFound(res)));
 app.delete('/api/testcases/:id', wrap(async (req) => ({ ok: await testcases.remove(req.params.id) })));
 
 // Evidenze: caricamento binario (corpo della richiesta = file)
@@ -149,14 +216,26 @@ app.get('/evidence/:file', async (req, res) => {
 });
 
 // --- User flow: registrazione -------------------------------------------------------------------
+// Ogni registrazione appartiene all'utente che l'ha aperta.
+const recorderOwner = new Map();
+const ownsRecorder = (req, res, next) => {
+  const owner = recorderOwner.get(req.params.id);
+  if (owner && owner !== req.user.id) return notFound(res);
+  return next();
+};
 app.post('/api/recorder', wrap(async (req, res) => {
   const url = str(req.body?.url, 2048);
   if (!url) return res.status(400).json({ error: 'empty_url' });
-  return flowsLib.startSession({ url, env: req.body.env || {} });
+  const s = await flowsLib.startSession({ url, env: req.body.env || {} });
+  if (s && s.id) recorderOwner.set(s.id, req.user.id);
+  return s;
 }));
-app.post('/api/recorder/:id/action', wrap(async (req) => flowsLib.sessionAction(req.params.id, req.body || {})));
-app.get('/api/recorder/:id/checkpoint/:n', wrap(async (req, res) => flowsLib.sessionCheckpoint(req.params.id, Number(req.params.n)) || notFound(res)));
-app.delete('/api/recorder/:id', wrap(async (req) => (await flowsLib.closeSession(req.params.id)) || { steps: [] }));
+app.post('/api/recorder/:id/action', ownsRecorder, wrap(async (req) => flowsLib.sessionAction(req.params.id, req.body || {})));
+app.get('/api/recorder/:id/checkpoint/:n', ownsRecorder, wrap(async (req, res) => flowsLib.sessionCheckpoint(req.params.id, Number(req.params.n)) || notFound(res)));
+app.delete('/api/recorder/:id', ownsRecorder, wrap(async (req) => {
+  recorderOwner.delete(req.params.id);
+  return (await flowsLib.closeSession(req.params.id)) || { steps: [] };
+}));
 
 // --- User flow: salvataggio e riproduzione ---------------------------------------------------------
 app.get('/api/flows', wrap(async () => (await flowsLib.flows.list()).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))));
@@ -166,7 +245,7 @@ app.put('/api/flows/:id', wrap(async (req, res) => (await flowsLib.saveFlow(req.
 app.delete('/api/flows/:id', wrap(async (req) => ({ ok: await flowsLib.flows.remove(req.params.id) })));
 app.post('/api/flows/:id/run', wrap(async (req, res) => {
   if (!(await flowsLib.flows.get(req.params.id))) return notFound(res);
-  const job = startJob('flow', (progress) => flowsLib.runFlow(req.params.id, { onProgress: progress }).then((r) => ({ runId: r.id })));
+  const job = startJob('flow', (progress) => flowsLib.runFlow(req.params.id, { onProgress: progress }).then((r) => ({ runId: r.id })), req.user);
   return { jobId: job.id };
 }));
 app.get('/api/runs', wrap(async (req) => (await flowsLib.runs.list({ parent: str(req.query.flowId, 80) })).sort((a, b) => b.runAt.localeCompare(a.runAt))));
@@ -203,9 +282,14 @@ app.use((err, req, res, next) => {
 app.get('/api/health', (_req, res) => res.json({ ok: true }));
 
 let server = null;
-db.init().then((where) => {
+db.init().then(async (where) => {
+  const code = await auth.prepareSetup();
   server = app.listen(PORT, () => {
     console.log(`WCAG Checker in ascolto su http://localhost:${PORT} (database: ${where})`);
+    if (code) {
+      console.log('\n  Nessun utente configurato. Apri l\'app e crea l\'amministratore con questo codice:');
+      console.log(`\n      CODICE DI CONFIGURAZIONE: ${code}\n`);
+    }
   });
 }).catch((err) => {
   console.error('Impossibile aprire il database:', err.message);
