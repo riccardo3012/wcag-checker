@@ -1,6 +1,6 @@
 {
   "name": "wcag-checker",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "description": "Scanner di accessibilit\u00e0 WCAG 2.2 / 2.1 via URL",
   "main": "server.js",
   "scripts": {

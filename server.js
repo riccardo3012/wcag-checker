@@ -5,7 +5,7 @@ const express = require('express');
 const db = require('./lib/db');
 const { scan, scanMatrix, VARIANTS } = require('./lib/scanner');
 const { htmlToPdf } = require('./lib/pdf');
-const { sanitizeReport, sanitizeChecklist } = require('./lib/report-schema');
+const { sanitizeReport, sanitizeChecklist, reportVersion, catalog } = require('./lib/report-schema');
 const { closeBrowsers, engineAvailability, ENGINES, DEVICES, pageKey } = require('./lib/browser');
 const { compareReports } = require('./lib/compare');
 const testcases = require('./lib/testcases');
@@ -200,7 +200,9 @@ app.put('/api/scans/:id/checklist/:criterion', wrap(async (req, res) => {
   return withScanLock(req.params.id, async () => {
     const s = await dashboard.scans.get(req.params.id);
     if (!s) return notFound(res);
-    const list = sanitizeChecklist(s.checklist);
+    const version = reportVersion(s);
+    if (!catalog(version).has(c)) return res.status(400).json({ error: 'bad_criterion' });
+    const list = sanitizeChecklist(s.checklist, version);
     if (clear) delete list[c];
     else {
       const entry = { s: b.s, note: str(b.note, 2000), by: req.user.name, at: new Date().toISOString() };
@@ -221,7 +223,8 @@ app.get('/api/compare', wrap(async (req, res) => {
   if (!a || !b) return notFound(res);
   if (a.pageKey !== b.pageKey) return res.status(422).json({ error: 'different_pages' });
   const [before, after] = a.scannedAt <= b.scannedAt ? [a, b] : [b, a];
-  const strip = (s) => ({ id: s.id, name: s.name, scannedAt: s.scannedAt, finalUrl: s.finalUrl, release: s.release, project: s.project, pageScreenshot: s.pageScreenshot });
+  const strip = (s) => ({ id: s.id, name: s.name, scannedAt: s.scannedAt, finalUrl: s.finalUrl, release: s.release, project: s.project, pageScreenshot: s.pageScreenshot,
+    standard: s.standard, profile: s.profile, documents: s.documents });
   return { before: strip(before), after: strip(after), ...compareReports(before, after) };
 }));
 

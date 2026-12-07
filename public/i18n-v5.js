@@ -1,6 +1,18 @@
 /* Testi aggiuntivi v0.5 (accesso e utenti, source map, WCAG 2.2, documenti collegati, verifica guidata). */
 (() => {
   const it = {
+    // 0.5.3 – copertura effettiva
+    coverage: 'Copertura', docCoverage: 'Copertura',
+    covFull: (n) => `analizzato per intero (${n} ${n === 1 ? 'pagina' : 'pagine'})`, covPartial: (a, b) => `analizzato per ${a} pagine su ${b}`,
+    covHttp: (c) => `non analizzato: HTTP ${c}`, covNot: (x) => `non analizzato: ${x}`,
+    covRules: (n) => `${n} regole eseguite`, covBp: (v) => `buone pratiche: ${v}`, covLegacy: 'profilo non salvato (versione precedente)',
+    covDocs: (ok, n) => `documenti collegati: ${ok} analizzati su ${n}`, covNoDocs: 'documenti collegati non controllati', covNoDocsFound: 'nessun documento collegato',
+    cmpGapAfter: (w) => `ancora aperto · ${w}`, cmpGapBefore: (w) => `non confrontabile · nella prima scansione ${w}`,
+    cmpGapHttp: (c) => `ultima verifica impedita da HTTP ${c}`, cmpGapPartial: (a, b) => `ultima verifica parziale (${a} pagine su ${b})`,
+    cmpGapReason_missing: 'documento assente nell\'altra scansione', cmpGapReason_too_big: 'ultima verifica impedita: file troppo grande',
+    cmpGapReason_private_host: 'ultima verifica impedita: indirizzo non consentito', cmpGapReason_skipped: 'documento oltre il limite di analisi',
+    cmpGapReason_manual: 'documento da verificare a mano', cmpGapReason_download: 'ultima verifica impedita: download non riuscito',
+    cmpUnverifiedCol: 'Elementi non verificati', cmpUnverifiedEls: 'Elementi non verificabili (documento non analizzato)',
     // 0.5.2
     cmp_not_verified: 'Non verificata', cmpNotVerifiedRules: 'Regole non verificate in una delle due scansioni',
     cmpNotRunIn_before: 'controllo non eseguito nella prima scansione', cmpNotRunIn_after: 'controllo non eseguito nella seconda scansione',
@@ -79,6 +91,18 @@
     tSourceFile: 'File sorgente', srcCopy: 'Copia percorso', srcCompDef: 'riga in cui è definito il componente (build di produzione con source map)',
   };
   const en = {
+    // 0.5.3 – actual coverage
+    coverage: 'Coverage', docCoverage: 'Coverage',
+    covFull: (n) => `fully analysed (${n} ${n === 1 ? 'page' : 'pages'})`, covPartial: (a, b) => `analysed for ${a} of ${b} pages`,
+    covHttp: (c) => `not analysed: HTTP ${c}`, covNot: (x) => `not analysed: ${x}`,
+    covRules: (n) => `${n} rules run`, covBp: (v) => `best practices: ${v}`, covLegacy: 'profile not saved (earlier version)',
+    covDocs: (ok, n) => `linked documents: ${ok} of ${n} analysed`, covNoDocs: 'linked documents not checked', covNoDocsFound: 'no linked documents',
+    cmpGapAfter: (w) => `still open · ${w}`, cmpGapBefore: (w) => `not comparable · in the first scan ${w}`,
+    cmpGapHttp: (c) => `last check prevented by HTTP ${c}`, cmpGapPartial: (a, b) => `last check partial (${a} of ${b} pages)`,
+    cmpGapReason_missing: 'document missing from the other scan', cmpGapReason_too_big: 'last check prevented: file too large',
+    cmpGapReason_private_host: 'last check prevented: address not allowed', cmpGapReason_skipped: 'document over the analysis limit',
+    cmpGapReason_manual: 'document to check manually', cmpGapReason_download: 'last check prevented: download failed',
+    cmpUnverifiedCol: 'Elements not verified', cmpUnverifiedEls: 'Elements not verifiable (document not analysed)',
     // 0.5.2
     cmp_not_verified: 'Not verified', cmpNotVerifiedRules: 'Rules not checked in one of the two scans',
     cmpNotRunIn_before: 'check not run in the first scan', cmpNotRunIn_after: 'check not run in the second scan',

@@ -115,6 +115,15 @@
       <ul><li>${esc(t('before'))}: ${esc(desc(sc.before))}</li><li>${esc(t('after'))}: ${esc(desc(sc.after))}</li></ul></div>`;
   }
 
+  // Perché un elemento non è stato verificato (documento non scaricato o letto in parte)
+  function gapText(u) {
+    const why = u.reason === 'partial' ? t('cmpGapPartial', u.pagesChecked, u.pages)
+      : u.httpStatus ? t('cmpGapHttp', u.httpStatus)
+        : t('cmpGapReason_' + (['missing', 'too_big', 'private_host', 'skipped', 'manual'].includes(u.reason) ? u.reason : 'download'));
+    return t(u.side === 'before' ? 'cmpGapBefore' : 'cmpGapAfter', why);
+  }
+  const ruleNote = (r) => [r.notRunIn ? t('cmpNotRunIn_' + r.notRunIn) : '', ...r.unverified.map((u) => `${u.url ? u.url.split('/').pop() : u.selector}: ${gapText(u)}`)].filter(Boolean).join('; ');
+
   function renderCompare() {
     const c = lastCompare;
     if (!c) return;
@@ -125,9 +134,9 @@
     $('#compare-body').innerHTML = `
       <p class="meta">${esc(c.before.finalUrl)}</p>
       <div class="compare-head">
-        <div class="card"><span class="l">${esc(t('before'))}</span><strong>${esc(c.before.name)}</strong><span class="muted">${esc(App.fmtDate(c.before.scannedAt))}</span></div>
+        <div class="card"><span class="l">${esc(t('before'))}</span><strong>${esc(c.before.name)}</strong><span class="muted">${esc(App.fmtDate(c.before.scannedAt))}</span><span class="muted small">${esc(t('coverage'))}: ${esc(App.coverageLine(c.before))}</span></div>
         <div class="arrow" aria-hidden="true">→</div>
-        <div class="card"><span class="l">${esc(t('after'))}</span><strong>${esc(c.after.name)}</strong><span class="muted">${esc(App.fmtDate(c.after.scannedAt))}</span></div>
+        <div class="card"><span class="l">${esc(t('after'))}</span><strong>${esc(c.after.name)}</strong><span class="muted">${esc(App.fmtDate(c.after.scannedAt))}</span><span class="muted small">${esc(t('coverage'))}: ${esc(App.coverageLine(c.after))}</span></div>
       </div>
       ${scopeNotice(c)}
       <div class="summary">
@@ -136,6 +145,7 @@
         <div class="card critical"><span class="n">${T.before.critical} → ${T.after.critical}</span><span class="l">${esc(t('imp_critical'))} <span class="delta ${dCls(T.before.critical, T.after.critical)}">${delta(T.before.critical, T.after.critical)}</span></span></div>
         <div class="card ok"><span class="n">${T.fixedElements}</span><span class="l">${esc(t('fixedElements'))}</span></div>
         <div class="card ${T.newElements ? 'critical' : ''}"><span class="n">${T.newElements}</span><span class="l">${esc(t('newElements'))}</span></div>
+        ${T.unverifiedElements ? `<div class="card manual"><span class="n">${T.unverifiedElements}</span><span class="l">${esc(t('cmpUnverifiedEls'))}</span></div>` : ''}
         ${T.notVerified ? `<div class="card manual"><span class="n">${T.notVerified}</span><span class="l">${esc(t('cmpNotVerifiedRules'))}</span></div>` : ''}
       </div>
       <div class="table-wrap"><table class="data">
@@ -143,6 +153,7 @@
         <thead><tr><th scope="col">${esc(t('chartRule'))}</th><th scope="col">${esc(t('cmpStatus'))}</th><th scope="col">${esc(t('before'))}</th><th scope="col">${esc(t('after'))}</th><th scope="col">${esc(t('fixedElements'))}</th><th scope="col">${esc(t('newElements'))}</th></tr></thead>
         <tbody>${c.rules.map((r, i) => `<tr>
           <th scope="row">${esc(ruleTitle(r))}<br><span class="muted small">${esc(r.id)} · ${esc(r.criteria.join(', '))} · ${esc(t('imp_' + r.impact))}</span>
+            ${r.unverified && r.unverified.length ? `<ul class="cmp-gaps">${r.unverified.map((u) => `<li><code>${esc(u.url ? decodeURIComponent(u.url.split('/').pop()) : u.selector)}</code> · ${esc(gapText(u))}</li>`).join('')}</ul>` : ''}
             ${r.fixed.length || r.added.length ? `<details class="cmp-details"><summary>${esc(t('details'))}</summary>
               ${r.fixed.length ? `<p class="good">${esc(t('fixedElements'))}:</p><ul>${r.fixed.map((n) => `<li><code>${esc(n.selector)}</code></li>`).join('')}</ul>` : ''}
               ${r.added.length ? `<p class="bad">${esc(t('newElements'))}:</p><ul>${r.added.map((n) => `<li><code>${esc(n.selector)}</code><pre><code>${esc(n.html)}</code></pre></li>`).join('')}</ul>` : ''}
@@ -155,8 +166,8 @@
         <figure><figcaption>${esc(t('after'))}</figcaption><img src="data:image/jpeg;base64,${c.after.pageScreenshot}" alt="${esc(t('shotAfter'))}"></figure></div>` : ''}
       <div class="toolbar"><button type="button" class="secondary" id="cmp-csv">${esc(t('downloadCsv'))}</button></div>`;
     $('#cmp-csv').addEventListener('click', () => {
-      const rows = [[t('chartRule'), 'ID', t('cmpStatus'), t('before'), t('after'), t('fixedElements'), t('newElements')],
-        ...c.rules.map((r) => [ruleTitle(r), r.id, t('cmp_' + r.status), r.before, r.after, r.fixed.length, r.added.length])];
+      const rows = [[t('chartRule'), 'ID', t('cmpStatus'), t('before'), t('after'), t('fixedElements'), t('newElements'), t('cmpUnverifiedCol'), t('coverage')],
+        ...c.rules.map((r) => [ruleTitle(r), r.id, t('cmp_' + r.status), r.before, r.after, r.fixed.length, r.added.length, (r.unverified || []).length, ruleNote(r)])];
       App.download('wcag-confronto.csv', App.toCsv(rows), 'text/csv;charset=utf-8');
     });
   }

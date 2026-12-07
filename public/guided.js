@@ -39,28 +39,45 @@
 
   // Salvataggio: bozza nel browser e, se la scansione è nell'archivio, sul server un criterio alla volta
   // (autore e data li assegna il server; gli esiti salvati da altri restano).
-  const dirty = new Set();
+  // Ogni modifica resta in coda con il SUO valore finché il server non la conferma: una risposta
+  // arrivata nel frattempo non può cancellarla né sostituirla.
+  const queues = new WeakMap(); // report → Map(criterio → { value, seq })
+  const queue = (r) => { if (!queues.has(r)) queues.set(r, new Map()); return queues.get(r); };
+  let seqN = 0;
+  let flushing = false;
+  let timerReport = null;
+  const copy = (e) => (e ? { ...e } : null);
   function persist(c) {
-    if (c) dirty.add(c);
+    const pending = queue(report);
+    if (c) pending.set(c, { value: copy(results()[c]), seq: ++seqN });
     store.set(draftKey(report), report.checklist);
-    if (!report.id || !App.can('editor')) { dirty.clear(); return; }
-    clearTimeout(saveTimer);
+    if (!report.id || !App.can('editor')) { pending.clear(); return; }
     const r = report;
-    saveTimer = setTimeout(() => flush(r), 600);
+    if (saveTimer && timerReport !== r) flush(timerReport);
+    clearTimeout(saveTimer);
+    timerReport = r;
+    saveTimer = setTimeout(() => { saveTimer = null; flush(r); }, 600);
   }
   async function flush(r) {
-    const todo = [...dirty];
-    dirty.clear();
-    for (const c of todo) {
-      const e = (r.checklist || {})[c];
-      try {
-        const out = await App.api('PUT', `/api/scans/${encodeURIComponent(r.id)}/checklist/${encodeURIComponent(c)}`,
-          e ? { s: e.s, note: e.note || '', tc: e.tc } : { s: null });
-        // aggiorna con gli esiti del server (anche quelli dei colleghi), senza toccare le modifiche non ancora inviate
-        for (const k of Object.keys(r.checklist)) if (!(k in out.checklist) && !dirty.has(k)) delete r.checklist[k];
-        for (const [k, v] of Object.entries(out.checklist)) if (!dirty.has(k)) r.checklist[k] = v;
-      } catch (err) { App.toast(err.message, 'error'); }
-    }
+    if (flushing) { setTimeout(() => flush(r), 300); return; }
+    flushing = true;
+    const pending = queue(r);
+    try {
+      while (pending.size) {
+        const [c, item] = pending.entries().next().value;
+        const e = item.value;
+        let out;
+        try {
+          out = await App.api('PUT', `/api/scans/${encodeURIComponent(r.id)}/checklist/${encodeURIComponent(c)}`,
+            e ? { s: e.s, note: e.note || '', tc: e.tc } : { s: null });
+        } catch (err) { App.toast(err.message, 'error'); break; }
+        // confermata: tolta dalla coda solo se nel frattempo non è stata modificata di nuovo
+        if (pending.get(c) === item) pending.delete(c);
+        // esiti del server (anche dei colleghi); i criteri ancora in coda mantengono il valore locale
+        for (const k of Object.keys(r.checklist)) if (!(k in out.checklist) && !pending.has(k)) delete r.checklist[k];
+        for (const [k, v] of Object.entries(out.checklist)) if (!pending.has(k)) r.checklist[k] = v;
+      }
+    } finally { flushing = false; }
     if (r === report) {
       store.set(draftKey(r), r.checklist);
       const c = counts(); // non ridisegna il modulo: l'utente potrebbe stare scrivendo una nota
@@ -234,6 +251,7 @@
   // Nuovo report (o cambio lingua): ricarica criteri ed esiti
   App.reportHooks.push((r) => {
     if (r !== report) {
+      if (report && queues.has(report) && queue(report).size) { clearTimeout(saveTimer); saveTimer = null; flush(report); }
       report = r;
       current = null;
       filter = 'all';

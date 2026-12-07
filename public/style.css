@@ -594,3 +594,7 @@ code.break { word-break: break-all; }
 .levels input { width: 20px; height: 20px; }
 .levels .hint { width: 100%; margin: 0; }
 .badge.aaa { background: #5b2c83; color: #fff; }
+
+.coverage { color: var(--muted); font-size: .9rem; }
+.compare-head .card .small { display: block; margin-top: 4px; }
+.cmp-gaps { margin: 4px 0 0; padding-left: 18px; font-size: .85rem; color: var(--muted); }
