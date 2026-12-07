@@ -140,6 +140,15 @@ const HTML = `<!doctype html>
     assert.deepStrictEqual([l.pages, l.pagesChecked, l.textComplete, l.imageOnly, l.partlyImage, l.hasText], [51, 50, false, false, true, null]);
     assert.strictEqual(l.pagesNoText.length, 50);
   });
+  await check('PDF con una pagina non leggibile: testo non verificato per intero', async () => {
+    const d = await PDFDocument.create();
+    const pg = d.addPage();
+    const bad = d.context.flateStream('x');
+    bad.dict.set(PDFName.of('Filter'), PDFName.of('JBIG2Decode')); // filtro non supportato per un flusso di contenuto
+    pg.node.set(PDFName.of('Contents'), d.context.register(bad));
+    const u = await analyzePdf(Buffer.from(await d.save()));
+    assert.deepStrictEqual([u.pages, u.unreadablePages, u.textComplete, u.imageOnly, u.hasText], [1, 1, false, false, null]);
+  });
   await check('PDF: lettura del flusso di contenuto (stringhe, array, immagini inline)', () => {
     const { scanContent } = require('../lib/pdf-text');
     const ops = [];
@@ -278,6 +287,41 @@ const HTML = `<!doctype html>
     const fixedAfter = JSON.parse(JSON.stringify(noAaa));
     fixedAfter.violations = fixedAfter.violations.filter((x) => x.id !== 'target-size');
     assert.strictEqual(compareReports(noAaa, fixedAfter).rules.find((x) => x.id === 'target-size').status, 'fixed');
+  });
+  await check('confronto: occorrenza passata a "da verificare", pagina PDF illeggibile, link riordinati, URL lunghi', () => {
+    const { compareReports } = require('../lib/compare');
+    const mk = (violations, incomplete = [], documents = []) => sanitizeReport({ finalUrl: 'https://esempio.it/', standard: 'WCAG 2.2 A/AA/AAA', violations, incomplete, documents,
+      scannedAt: new Date().toISOString(), profile: { version: '2.2', levels: ['A', 'AA', 'AAA'], documents: true, rules: ['aaa-target-size', 'pdf-image-only', 'pdf-untagged'] } });
+    const rule = (id, kind, nodes) => ({ id, kind, impact: 'minor', criteria: [id === 'aaa-target-size' ? '2.5.5' : '1.1.1'], text: { en: { title: id } }, nodes });
+    const sel = { selector: '#sel', html: '<select id="sel">', detail: { width: '60', height: '20' } };
+    // 1. <select> da violazione a "da verificare": non risolto
+    const c1 = compareReports(mk([rule('aaa-target-size', 'violation', [sel])]), mk([], [rule('aaa-target-size', 'incomplete', [{ ...sel, detail: { ...sel.detail, exception: 'native' } }])]));
+    const r1 = c1.rules.find((x) => x.id === 'aaa-target-size');
+    assert.deepStrictEqual([r1.status, r1.fixed.length, r1.unverified[0].reason, r1.unverified[0].side], ['not_verified', 0, 'incomplete', 'after']);
+    assert.strictEqual(c1.totals.fixedElements, 0);
+    // 2. pagina illeggibile nella seconda scansione: il ticket "solo immagini" resta aperto
+    const A = 'https://esempio.it/doc/a.pdf';
+    const B = 'https://esempio.it/doc/b.pdf';
+    const link = (sel2, url) => ({ selector: sel2, html: `<a href="${url}">`, detail: { url, file: url.split('/').pop() } });
+    const okDoc = (url, extra = {}) => ({ url, type: 'pdf', status: 'ok', links: 1, pages: 1, pagesChecked: 1, textComplete: true, ...extra });
+    const c2 = compareReports(mk([rule('pdf-image-only', 'violation', [link('li:nth-child(1) > a', A)])], [], [okDoc(A)]),
+      mk([], [], [okDoc(A, { unreadablePages: 1, textComplete: false })]));
+    const r2 = c2.rules.find((x) => x.id === 'pdf-image-only');
+    assert.deepStrictEqual([r2.status, r2.unverified[0].reason], ['not_verified', 'unreadable']);
+    // 3. link riordinati: A irraggiungibile (503), B ha acquisito il difetto
+    const before = mk([rule('pdf-image-only', 'violation', [link('li:nth-child(1) > a', A)])], [], [okDoc(A), okDoc(B)]);
+    const after = mk([rule('pdf-image-only', 'violation', [link('li:nth-child(1) > a', B)])], [], [{ url: A, type: 'pdf', status: 'error', error: 'download', httpStatus: 503, links: 1 }, okDoc(B)]);
+    const r3 = compareReports(before, after).rules.find((x) => x.id === 'pdf-image-only');
+    assert.notStrictEqual(r3.status, 'unchanged');
+    assert.strictEqual(r3.added.length, 1, 'B deve risultare nuovo');
+    assert.deepStrictEqual([r3.unverified.length, r3.unverified[0].httpStatus], [1, 503]);
+    // 4. URL lunghi conservati per intero
+    const L = 'https://esempio.it/archivio/' + 'cartella-molto-lunga/'.repeat(20) + 'documento.pdf';
+    assert.ok(L.length > 400);
+    const c4 = compareReports(mk([rule('pdf-image-only', 'violation', [link('#l', L)])], [], [okDoc(L)]), mk([], [], [okDoc(L)]));
+    const r4 = c4.rules.find((x) => x.id === 'pdf-image-only');
+    assert.deepStrictEqual([r4.status, r4.fixed.length, r4.unverified.length], ['fixed', 1, 0]);
+    assert.strictEqual(mk([rule('pdf-image-only', 'violation', [link('#l', L)])]).violations[0].nodes[0].detail.url, L);
   });
   await check('solo livello A: nessun criterio AA o AAA', async () => {
     const a = await scan(url, { version: '2.2', levels: ['A'], wcag22Checks: true, documents: true });

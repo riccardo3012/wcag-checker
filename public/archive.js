@@ -117,9 +117,12 @@
 
   // Perché un elemento non è stato verificato (documento non scaricato o letto in parte)
   function gapText(u) {
-    const why = u.reason === 'partial' ? t('cmpGapPartial', u.pagesChecked, u.pages)
+    const why = u.reason === 'incomplete' ? t('cmpGapIncomplete')
+      : u.reason === 'unreadable' ? t('cmpGapUnreadable', u.unreadablePages, u.pages || u.unreadablePages)
+      : u.reason === 'partial' ? t('cmpGapPartial', u.pagesChecked, u.pages)
       : u.httpStatus ? t('cmpGapHttp', u.httpStatus)
         : t('cmpGapReason_' + (['missing', 'too_big', 'private_host', 'skipped', 'manual'].includes(u.reason) ? u.reason : 'download'));
+    if (u.reason === 'incomplete') return t(u.side === 'before' ? 'cmpGapIncBefore' : 'cmpGapIncAfter');
     return t(u.side === 'before' ? 'cmpGapBefore' : 'cmpGapAfter', why);
   }
   const ruleNote = (r) => [r.notRunIn ? t('cmpNotRunIn_' + r.notRunIn) : '', ...r.unverified.map((u) => `${u.url ? u.url.split('/').pop() : u.selector}: ${gapText(u)}`)].filter(Boolean).join('; ');

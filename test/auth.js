@@ -129,6 +129,31 @@ const freePort = () => new Promise((r) => { const s = net.createServer().listen(
     cl = (await call('GET', '/api/scans/' + id, { cookie: editor })).data.checklist;
     assert.deepStrictEqual(Object.keys(cl).sort(), ['1.1.1', '2.4.7']);
   });
+  await check('verifica guidata: revisione dell\'esito, una modifica basata su una versione vecchia viene rifiutata', async () => {
+    const report = { finalUrl: 'https://esempio.it/rev', title: 'Rev', violations: [], incomplete: [], scannedAt: new Date().toISOString() };
+    const id = (await call('POST', '/api/scans', { cookie: editor, body: { report, name: 'Rev' } })).data.id;
+    const put = (cookie, body) => call('PUT', `/api/scans/${id}/checklist/1.3.1`, { cookie, body });
+    const first = await put(editor, { s: 'pass', note: '', baseRev: 0 });
+    assert.strictEqual(first.status, 200);
+    const r0 = first.data.entry.rev;
+    // il collega segna "fallito" partendo dalla stessa revisione
+    const mate = await put(admin, { s: 'fail', note: 'manca la struttura', baseRev: r0 });
+    assert.strictEqual(mate.status, 200);
+    assert.ok(mate.data.entry.rev > r0);
+    // il primo browser, ancora sulla revisione vecchia, prova a riscrivere: rifiutato, resta l'esito del collega
+    const stale = await put(editor, { s: 'pass', note: '', baseRev: r0 });
+    assert.strictEqual(stale.status, 409);
+    assert.strictEqual(stale.data.entry.s, 'fail');
+    const cl = (await call('GET', '/api/scans/' + id, { cookie: editor })).data.checklist['1.3.1'];
+    assert.deepStrictEqual([cl.s, cl.note, cl.by], ['fail', 'manca la struttura', 'Ric']);
+    // cancellazione con revisione vecchia: rifiutata; con quella giusta: accettata
+    assert.strictEqual((await put(editor, { s: null, baseRev: r0 })).status, 409);
+    assert.strictEqual((await put(editor, { s: null, baseRev: cl.rev })).status, 200);
+    // ricreato dopo la cancellazione: chi aveva la revisione cancellata non lo sovrascrive
+    const again = await put(admin, { s: 'na', note: '', baseRev: 0 });
+    assert.strictEqual(again.status, 200);
+    assert.strictEqual((await put(editor, { s: 'pass', baseRev: cl.rev })).status, 409);
+  });
   await check('verifica guidata: una checklist completa WCAG 2.2 (A, AA, AAA) conserva tutti gli 86 esiti', async () => {
     require('../public/wcag-data.js');
     const all = globalThis.WCAG_DATA.criteriaFor('2.2', ['A', 'AA', 'AAA']);
