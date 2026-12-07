@@ -1,6 +1,7 @@
 'use strict';
 // Test dei controlli WCAG 2.2 e dei documenti collegati (PDF).
 process.env.ALLOW_PRIVATE_HOSTS = '1';
+process.env.MAX_LINKED_DOC_MB = '2'; // limite basso per provare l'interruzione del download
 const http = require('http');
 const assert = require('assert');
 const { PDFDocument, StandardFonts, PDFName } = require('pdf-lib');
@@ -30,7 +31,20 @@ async function makePdfs() {
   const scanned = await PDFDocument.create();
   scanned.addPage().drawImage(await scanned.embedPng(PNG), { x: 0, y: 0, width: 500, height: 700 });
   scanned.setTitle('Modulo scansionato');
-  return { plain: Buffer.from(await plain.save()), tagged: Buffer.from(await tagged.save()), scanned: Buffer.from(await scanned.save()) };
+
+  // Solo un'immagine, ma con un font dichiarato nelle risorse e mai usato
+  const fontOnly = await PDFDocument.create();
+  const fp = fontOnly.addPage();
+  fp.drawImage(await fontOnly.embedPng(PNG), { x: 0, y: 0, width: 500, height: 700 });
+  const unused = await fontOnly.embedFont(StandardFonts.Helvetica);
+  fp.node.setFontDictionary(PDFName.of('F9'), unused.ref);
+
+  // Pagina 1 con testo, pagina 2 solo immagine
+  const mixed = await PDFDocument.create();
+  mixed.addPage().drawText('Introduzione', { font: await mixed.embedFont(StandardFonts.Helvetica), x: 50, y: 700 });
+  mixed.addPage().drawImage(await mixed.embedPng(PNG), { x: 0, y: 0, width: 500, height: 700 });
+  return { plain: Buffer.from(await plain.save()), tagged: Buffer.from(await tagged.save()), scanned: Buffer.from(await scanned.save()),
+    fontOnly: Buffer.from(await fontOnly.save()), mixed: Buffer.from(await mixed.save()) };
 }
 
 const HTML = `<!doctype html>
@@ -61,14 +75,32 @@ const HTML = `<!doctype html>
     <li><a href="/doc/modulo.pdf">Modulo (PDF)</a></li>
     <li><a href="/doc/regolamento.docx">Regolamento (Word)</a></li>
   </ul>
+  <label for="sel">Ordina</label> <select id="sel"><option>Data</option><option>Nome</option></select>
+  <a href="/doc/enorme.pdf" class="tiny-link" style="font-size:10px">Archivio</a>
 </main>
 </body></html>`;
 
 (async () => {
   const pdfs = await makePdfs();
+  const big = { sent: 0, closed: false };
   const srv = http.createServer((q, r) => {
     const files = { '/doc/relazione.pdf': pdfs.plain, '/doc/bilancio.pdf': pdfs.tagged, '/doc/modulo.pdf': pdfs.scanned };
     if (files[q.url]) { r.setHeader('content-type', 'application/pdf'); return r.end(files[q.url]); }
+    if (q.url === '/doc/enorme.pdf') { // 50 MB senza content-length: il download deve fermarsi al limite
+      r.setHeader('content-type', 'application/pdf');
+      big.sent = 0;
+      const chunk = Buffer.alloc(256 * 1024, 32);
+      chunk.write('%PDF-1.7\n');
+      const pump = () => {
+        while (big.sent < 50 * 1048576) {
+          big.sent += chunk.length;
+          if (!r.write(chunk)) return r.once('drain', pump);
+        }
+        return r.end();
+      };
+      r.on('close', () => { big.closed = true; });
+      return pump();
+    }
     if (q.url === '/doc/regolamento.docx') { r.setHeader('content-type', 'application/octet-stream'); return r.end('PK'); }
     r.setHeader('content-type', 'text/html');
     return r.end(HTML);
@@ -83,6 +115,27 @@ const HTML = `<!doctype html>
     assert.deepStrictEqual([b.tagged, b.lang, b.title, b.displayTitle, b.hasText], [true, 'it-IT', 'Bilancio 2026', true, true]);
     const c = await analyzePdf(pdfs.scanned);
     assert.deepStrictEqual([c.imageOnly, c.hasText], [true, false]);
+  });
+  await check('PDF: un font dichiarato ma non usato non è testo', async () => {
+    const f = await analyzePdf(pdfs.fontOnly);
+    assert.deepStrictEqual([f.imageOnly, f.hasText, f.textPages], [true, false, 0]);
+  });
+  await check('PDF: testo estraibile pagina per pagina', async () => {
+    const m = await analyzePdf(pdfs.mixed);
+    assert.deepStrictEqual([m.hasText, m.imageOnly, m.partlyImage, m.pagesNoText, m.pagesChecked], [true, false, true, [2], 2]);
+  });
+  await check('PDF: lettura del flusso di contenuto (stringhe, array, immagini inline)', () => {
+    const { scanContent } = require('../lib/pdf-text');
+    const ops = [];
+    scanContent('BT /F1 12 Tf (Ciao \\(mondo\\)) Tj [(A) -20 <0042>] TJ ET BI /W 2 /H 2 ID \x00\x01EI x EI Q', (op, a) => ops.push([op, a.length]));
+    assert.deepStrictEqual(ops.map((o) => o[0]), ['BT', 'Tf', 'Tj', 'TJ', 'ET', 'BI', 'inline-image', 'Q']);
+  });
+  await check('PDF: font Type0 Identity-H senza ToUnicode = testo non estraibile', async () => {
+    const { fontInfo } = require('../lib/pdf-text');
+    const d = await PDFDocument.create();
+    assert.strictEqual(fontInfo(d.context.obj({ Type: 'Font', Subtype: 'Type0', Encoding: 'Identity-H' })).extractable, false);
+    assert.strictEqual(fontInfo(d.context.obj({ Type: 'Font', Subtype: 'Type0', Encoding: 'Identity-H', ToUnicode: d.context.obj([]) })).extractable, true);
+    assert.strictEqual(fontInfo(d.context.obj({ Type: 'Font', Subtype: 'Type1', BaseFont: 'Helvetica' })).extractable, true);
   });
 
   let r;
@@ -116,13 +169,22 @@ const HTML = `<!doctype html>
     assert.deepStrictEqual(on('pdf-no-title'), ['/doc/relazione.pdf']);
     assert.deepStrictEqual(on('pdf-image-only'), ['/doc/modulo.pdf']);
     assert.deepStrictEqual(on('pdf-title-hidden'), ['/doc/modulo.pdf']);
-    assert.deepStrictEqual(on('doc-manual-check'), ['/doc/regolamento.docx']);
-    assert.strictEqual(r.documents.length, 4);
+    assert.deepStrictEqual(on('doc-manual-check').sort(), ['/doc/enorme.pdf', '/doc/regolamento.docx']);
+    assert.strictEqual(r.documents.length, 5);
     assert.ok(r.documents.find((d) => /bilancio/.test(d.url)).tagged);
+  });
+  await check('PDF troppo grande: download interrotto al limite, non dopo', async () => {
+    const d = r.documents.find((x) => /enorme/.test(x.url));
+    assert.strictEqual(d.status, 'error');
+    assert.strictEqual(d.error, 'too_big');
+    await new Promise((res) => setTimeout(res, 300));
+    assert.ok(big.closed, 'connessione non chiusa');
+    assert.ok(big.sent < 12 * 1048576, `inviati ${Math.round(big.sent / 1048576)} MB su 50`);
   });
   await check('report salvato: documenti e regole 2.2 conservati', () => {
     const s = sanitizeReport(JSON.parse(JSON.stringify(r)));
-    assert.strictEqual(s.documents.length, 4);
+    assert.strictEqual(s.documents.length, 5);
+    assert.ok(s.profile && s.profile.documents && s.profile.rules.includes('pdf-untagged') && s.profile.rules.includes('color-contrast'));
     assert.ok(s.violations.some((v) => v.id === 'wcag22-focus-obscured' && v.criteria[0] === '2.4.11'));
   });
   await check('WCAG 2.1: niente criteri 2.2', async () => {
@@ -140,7 +202,36 @@ const HTML = `<!doctype html>
     assert.deepStrictEqual(all.levels, ['A', 'AA', 'AAA']);
     const t44 = all.violations.find((x) => x.id === 'aaa-target-size');
     assert.ok(t44 && t44.criteria[0] === '2.5.5' && t44.nodes.length >= 2);
+    // <select> nativo senza stili: eccezione "controllo del browser" possibile → da verificare, non violazione
+    assert.ok(!t44.nodes.some((n) => /<select/.test(n.html)), 'select nativo segnato come violazione');
+    const t44i = all.incomplete.find((x) => x.id === 'aaa-target-size');
+    assert.ok(t44i && t44i.nodes.some((n) => /<select/.test(n.html) && n.detail.exception === 'native'));
+    assert.ok(all.profile.rules.includes('aaa-target-size') && all.profile.rules.includes('color-contrast-enhanced'));
     assert.ok(all.violations.some((x) => x.id === 'target-size'), 'restano i controlli AA');
+  });
+  await check('confronto: AAA spento nella seconda scansione = "non verificata", non "risolta"', async () => {
+    const { compareReports } = require('../lib/compare');
+    const opts = { version: '2.2', wcag22Checks: true };
+    const withAaa = sanitizeReport(JSON.parse(JSON.stringify(await scan(url, { ...opts, levels: ['A', 'AA', 'AAA'] }))));
+    const noAaa = sanitizeReport(JSON.parse(JSON.stringify(await scan(url, { ...opts, levels: ['A', 'AA'] }))));
+    const c = compareReports(withAaa, noAaa);
+    const st = (id) => (c.rules.find((x) => x.id === id) || {}).status;
+    assert.strictEqual(st('aaa-target-size'), 'not_verified');
+    assert.ok(!c.rules.some((x) => x.status === 'fixed'), 'nessuna regola deve risultare risolta: ' + c.rules.filter((x) => x.status === 'fixed').map((x) => x.id));
+    assert.strictEqual(c.totals.fixedElements, 0);
+    assert.strictEqual(c.scope.same, false);
+    assert.ok(c.totals.notVerified >= 1);
+    // stessa pagina, stesso profilo: tutto invariato
+    const same = compareReports(noAaa, noAaa);
+    assert.ok(same.scope.same && same.rules.every((x) => x.status === 'unchanged'));
+    // report salvati prima della 0.5.2 (senza profilo): ricostruito da versione e livelli
+    const legacy = (x) => { const y = JSON.parse(JSON.stringify(x)); delete y.profile; return y; };
+    const l = compareReports(legacy(withAaa), legacy(noAaa));
+    assert.strictEqual(l.rules.find((x) => x.id === 'aaa-target-size').status, 'not_verified');
+    // una regola eseguita in entrambe e sparita nella seconda è davvero risolta
+    const fixedAfter = JSON.parse(JSON.stringify(noAaa));
+    fixedAfter.violations = fixedAfter.violations.filter((x) => x.id !== 'target-size');
+    assert.strictEqual(compareReports(noAaa, fixedAfter).rules.find((x) => x.id === 'target-size').status, 'fixed');
   });
   await check('solo livello A: nessun criterio AA o AAA', async () => {
     const a = await scan(url, { version: '2.2', levels: ['A'], wcag22Checks: true, documents: true });

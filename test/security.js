@@ -56,6 +56,15 @@ function connectVia(guardUrl, target) {
     }
     assert.strictEqual(internalHits, 0, 'il servizio interno è stato raggiunto');
   });
+  await check('download dei PDF collegati: passano dal proxy di controllo (rete interna bloccata)', async () => {
+    const { fetchLimited } = require('../lib/fetch-limited');
+    for (const u of [`http://127.0.0.1:${ip}/doc.pdf`, `https://127.0.0.1:${ip}/doc.pdf`, `http://localhost:${ip}/doc.pdf`]) {
+      // senza assertUrl: è il proxy a bloccare
+      const err = await fetchLimited(u, { maxBytes: 1024, proxyUrl: guard.url }).then(() => null, (e) => e);
+      assert.ok(err, `${u} raggiunto`);
+    }
+    assert.strictEqual(internalHits, 0, 'il servizio interno è stato raggiunto');
+  });
   await guard.close();
 
   await check('assertPublicUrl rifiuta nomi locali', async () => {

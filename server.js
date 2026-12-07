@@ -160,6 +160,8 @@ app.post('/api/scans', wrap(async (req, res) => {
     savedAt: new Date().toISOString(),
     savedBy: req.user.name,
   };
+  // Esiti della verifica guidata compilati prima di salvare: firmati da chi salva, con la data del server
+  if (doc.checklist) for (const e of Object.values(doc.checklist)) { e.by = req.user.name; e.at = doc.savedAt; }
   await dashboard.scans.put(doc);
   return dashboard.scanSummary(doc);
 }));
@@ -175,9 +177,41 @@ app.patch('/api/scans/:id', wrap(async (req, res) => {
   const s = await dashboard.scans.get(req.params.id);
   if (!s) return notFound(res);
   for (const k of ['name', 'project', 'release', 'notes']) if (typeof req.body[k] === 'string') s[k] = str(req.body[k], k === 'notes' ? 2000 : 120);
-  if (req.body.checklist !== undefined) { s.checklist = sanitizeChecklist(req.body.checklist); s.checklistBy = req.user.name; }
   await dashboard.scans.put(s);
   return dashboard.scanSummary(s);
+}));
+// Verifica guidata: un criterio alla volta, autore e data assegnati dal server.
+// Così due persone che lavorano sullo stesso report non si cancellano a vicenda gli esiti.
+const scanLocks = new Map();
+function withScanLock(id, fn) {
+  const prev = scanLocks.get(id) || Promise.resolve();
+  const run = prev.catch(() => {}).then(fn);
+  const tail = run.catch(() => {});
+  scanLocks.set(id, tail);
+  tail.then(() => { if (scanLocks.get(id) === tail) scanLocks.delete(id); });
+  return run;
+}
+app.put('/api/scans/:id/checklist/:criterion', wrap(async (req, res) => {
+  const c = String(req.params.criterion);
+  if (!/^\d\.\d{1,2}\.\d{1,2}$/.test(c)) return res.status(400).json({ error: 'bad_criterion' });
+  const b = req.body || {};
+  const clear = b.s === null || b.s === '' || b.s === undefined;
+  if (!clear && !['pass', 'fail', 'na'].includes(b.s)) return res.status(400).json({ error: 'bad_outcome' });
+  return withScanLock(req.params.id, async () => {
+    const s = await dashboard.scans.get(req.params.id);
+    if (!s) return notFound(res);
+    const list = sanitizeChecklist(s.checklist);
+    if (clear) delete list[c];
+    else {
+      const entry = { s: b.s, note: str(b.note, 2000), by: req.user.name, at: new Date().toISOString() };
+      const tc = b.tc === undefined ? list[c] && list[c].tc : b.tc;
+      if (typeof tc === 'string' && /^TC-\d{1,8}$/.test(tc)) entry.tc = tc;
+      list[c] = entry;
+    }
+    s.checklist = list;
+    await dashboard.scans.put(s);
+    return { criterion: c, entry: list[c] || null, checklist: list };
+  });
 }));
 app.delete('/api/scans/:id', wrap(async (req) => ({ ok: await dashboard.scans.remove(req.params.id) })));
 

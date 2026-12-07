@@ -142,7 +142,7 @@
           <td>${d.status === 'ok' ? yn(d.tagged) : '—'}</td>
           <td>${d.status === 'ok' && !d.encrypted ? (d.lang ? `<code>${esc(d.lang)}</code>` : yn(false)) : '—'}</td>
           <td>${d.status === 'ok' && !d.encrypted ? (d.title ? esc(d.title) : yn(false)) : '—'}</td>
-          <td>${d.status === 'ok' ? (d.imageOnly ? `<span class="bad-text">${esc(t('docImageOnly'))}</span>` : yn(d.hasText)) : '—'}</td>
+          <td>${d.status === 'ok' ? (d.imageOnly ? `<span class="bad-text">${esc(t('docImageOnly'))}</span>` : yn(d.hasText)) + (!d.imageOnly && d.pagesNoText && d.pagesNoText.length ? ` <span class="muted small">${esc(t('docPagesNoText', d.pagesNoText.slice(0, 12).join(', ') + (d.pagesNoText.length > 12 ? '…' : '')))}</span>` : '') : '—'}</td>
           <td>${esc(t('docStatus_' + (d.status === 'error' ? 'error_' + (d.error || 'download') : d.status)))}</td>
         </tr>`).join('')}</tbody></table></div>`;
   }
@@ -222,7 +222,7 @@
           <td>${d.status === 'ok' ? yn(d.tagged) : '—'}</td>
           <td>${d.status === 'ok' && !d.encrypted ? (d.lang ? `<code>${esc(d.lang)}</code>` : yn(false)) : '—'}</td>
           <td>${d.status === 'ok' && !d.encrypted ? (d.title ? esc(d.title) : yn(false)) : '—'}</td>
-          <td>${d.status === 'ok' ? (d.imageOnly ? `<span class="bad-text">${esc(t('docImageOnly'))}</span>` : yn(d.hasText)) : '—'}</td>
+          <td>${d.status === 'ok' ? (d.imageOnly ? `<span class="bad-text">${esc(t('docImageOnly'))}</span>` : yn(d.hasText)) + (!d.imageOnly && d.pagesNoText && d.pagesNoText.length ? ` <span class="muted small">${esc(t('docPagesNoText', d.pagesNoText.slice(0, 12).join(', ') + (d.pagesNoText.length > 12 ? '…' : '')))}</span>` : '') : '—'}</td>
           <td>${esc(t('docStatus_' + (d.status === 'error' ? 'error_' + (d.error || 'download') : d.status)))}</td>
         </tr>`).join('')}</tbody></table></div>`;
   }

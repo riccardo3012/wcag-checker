@@ -70,7 +70,7 @@ Backup: per SQLite copiare `wcag-checker.db` (a server fermo, oppure `sqlite3 wc
 | **Verifica guidata** | Scheda del report: i criteri dello standard uno alla volta, con passi da seguire, risultato automatico sulla pagina, esito (conforme / non conforme / non applicabile) e note. Gli esiti si salvano con la scansione nell'archivio, si esportano in CSV e nel PDF; un criterio non conforme diventa con un clic un caso di test fallito (e quindi un ticket). |
 | **Code Inspector** | Per ogni elemento: selettore CSS, XPath, attributi ARIA, nome e ruolo accessibili calcolati, codice attuale e **codice corretto generato**, motivazione tecnica, link a W3C Understanding, How to Meet e Tecniche. |
 | **Archivio** | Salvataggio delle scansioni (con progetto, release e note) sul server. |
-| **Confronto** | Pre-fix / post-fix della **stessa pagina**: regole risolte, migliorate, peggiorate, nuove; elementi corretti e nuovi problemi. |
+| **Confronto** | Pre-fix / post-fix della **stessa pagina**: regole risolte, migliorate, peggiorate, nuove; elementi corretti e nuovi problemi. Ogni scansione salva il suo profilo (versione, livelli, opzioni, regole eseguite): si confrontano solo i controlli eseguiti in entrambe, gli altri risultano "Non verificata". |
 | **Casi di test** | ID univoco (TC-0001…), criterio WCAG, precondizioni, step, risultato atteso ed effettivo, evidenze (file e note), ambiente, tester, data di esecuzione, gravità, difetto collegato, storico esecuzioni. Generazione automatica dai 50 criteri con step guidati. Export CSV. |
 | **User flow** | Registratore su browser remoto: click (sull'immagine o per selettore), testo, tasti, scroll, navigazione e **checkpoint di scansione**. A ogni checkpoint oltre alle regole WCAG controlla: focus fuori dalla modale aperta (2.4.3), messaggi comparsi e non annunciati agli screen reader (4.1.3 / 3.3.1), scorrimento orizzontale a 320px (1.4.10). Flussi salvabili e rieseguibili. |
 | **Multi-ambiente** | Chromium / Firefox / WebKit × desktop / smartphone / tablet, più zoom 200% e 400%, orizzontale/verticale, tema scuro, contrasto forzato, movimento ridotto. Confronto con l'ambiente di riferimento. |
@@ -96,7 +96,8 @@ Interfaccia in italiano e inglese (pulsanti IT/EN), utilizzabile da smartphone.
 | `ENABLE_DEMO_SITE` | 1 | `0` disattiva il sito dimostrativo su `/demo-site/` |
 | `SCAN_PROXY` | – | Proxy in uscita per i browser (usa anche `HTTPS_PROXY`) |
 | `MAX_LINKED_DOCS` | 10 | PDF collegati analizzati per scansione (gli altri sono segnalati da verificare) |
-| `MAX_LINKED_DOC_MB` | 20 | Dimensione massima di un PDF collegato da analizzare |
+| `MAX_LINKED_DOC_MB` | 20 | Dimensione massima di un PDF collegato da analizzare (il download si interrompe appena la supera) |
+| `MAX_PDF_TEXT_PAGES` | 50 | Pagine di ogni PDF in cui si cerca testo estraibile |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | – | Se non ci sono utenti, crea all'avvio questo amministratore (invece del codice di configurazione) |
 | `SETUP_CODE` | casuale | Codice di configurazione fisso per il primo avvio |
 | `SESSION_DAYS` | 7 | Durata della sessione senza attività (giorni) |
