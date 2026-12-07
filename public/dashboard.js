@@ -25,7 +25,7 @@
     App.store.set('wcag-dash-scope', scope);
     $('#dash-body').innerHTML = `<p class="status"><span class="spinner" aria-hidden="true"></span>${esc(t('loading'))}</p>`;
     try {
-      data = await App.api('GET', '/api/dashboard?' + new URLSearchParams(scope));
+      data = await App.api('GET', '/api/dashboard?' + new URLSearchParams({ ...scope, version: App.store.get('wcag-version', App.data.DEFAULT_VERSION) }));
       render();
     } catch (err) { $('#dash-body').innerHTML = `<p class="error">${esc(err.message)}</p>`; }
   }
@@ -56,7 +56,7 @@
         <tbody>${d.releases.map((r) => `<tr><th scope="row">${esc(r.release)}</th><td>${r.rules}</td>
           <td><span class="mini-bar"><span style="width:${Math.round((r.elements / Math.max(1, ...d.releases.map((x) => x.elements))) * 100)}%"></span></span> ${r.elements}</td>
           <td>${r.critical}</td><td>${r.tcTotal ? Math.round((r.tcExecuted / r.tcTotal) * 100) + '%' : '—'}</td><td>${pct(r.passRate)}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
-      <section class="card-box"><h2>${esc(t('coverageMap'))}</h2><p class="hint">${esc(t('coverageMapSub'))}</p>
+      <section class="card-box"><h2>${esc(t('coverageMap', d.version))}</h2><p class="hint">${esc(t('coverageMapSub'))}</p>
         <ul class="cov-legend">${['pass', 'fail', 'blocked', 'partial', 'none'].map((s) => `<li><span class="cov-cell cov-${s}" aria-hidden="true">${covIcon(s)}</span> ${esc(t('cov_' + s))}</li>`).join('')}</ul>
         ${Object.keys(PRINCIPLES).map((p) => `<h3 class="cov-h">${esc(PRINCIPLES[p].n + '. ' + PRINCIPLES[p][App.lang])}</h3>
           <ul class="cov-grid">${d.criteria.filter((c) => c.principle === p).map((c) => `<li class="cov-cell cov-${c.status}" title="${esc(c.criterion + ' ' + CRITERIA[c.criterion][App.lang].name)}">

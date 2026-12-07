@@ -1,6 +1,6 @@
 # WCAG Checker
 
-Web app per verificare l'accessibilità di pagine e percorsi utente secondo **WCAG 2.1 livello A e AA**,
+Web app per verificare l'accessibilità di pagine e percorsi utente secondo **WCAG 2.2 o 2.1, livelli A e AA**,
 con report in italiano o inglese, gestione dei casi di test e dashboard per QA Lead e Test Manager.
 
 ## Avvio
@@ -64,6 +64,9 @@ Backup: per SQLite copiare `wcag-checker.db` (a server fermo, oppure `sqlite3 wc
 |---|---|
 | **Scansione** | Analisi di un URL con axe-core: report per criterio, gravità o principio, grafici, ticket (Jira CSV, GitHub, Markdown), export PDF/JSON/CSV. |
 | **Codice sorgente** | Per ogni elemento segnalato indica **file, riga e componente** da correggere (opzione "Risali al codice sorgente" della scansione): riga nell'HTML inviato dal server; per gli elementi creati da JavaScript lo stack che li ha creati riportato al file originale con le **source map** pubblicate; informazioni di sviluppo di React, Vue, Svelte e Angular; attributi dei plugin di build (code-inspector-plugin, vite-plugin-vue-inspector, react-dev-inspector, Sentry). In produzione con source map si ottiene almeno il file e la riga del componente. Con l'indirizzo dei file del repository i percorsi diventano link (Code Inspector, ticket, CSV). |
+| **WCAG 2.2** | Standard selezionabile nella scansione (2.2 predefinito, 2.1 per EN 301 549 / linee guida AgID). Con la 2.2: dimensione dei bersagli 2.5.8 (axe-core), focus coperto da elementi fissi 2.4.11 (lo strumento porta il focus su ogni elemento), campi di accesso che bloccano l'incolla, password con autocomplete="off" e CAPTCHA nel login 3.3.8, elementi trascinabili da verificare 2.5.7. I criteri 3.2.6 e 3.3.7 sono nella verifica guidata. |
+| **Documenti collegati** | I PDF linkati dalla pagina (fino a 10, max 20 MB) vengono scaricati e controllati: tag di struttura, lingua, titolo e sua visualizzazione, testo reale o solo immagini (scansioni), permessi per le tecnologie assistive. I problemi compaiono come regole sui link; Word, Excel, PowerPoint e OpenDocument sono segnalati da verificare a mano. |
+| **Verifica guidata** | Scheda del report: i criteri dello standard uno alla volta, con passi da seguire, risultato automatico sulla pagina, esito (conforme / non conforme / non applicabile) e note. Gli esiti si salvano con la scansione nell'archivio, si esportano in CSV e nel PDF; un criterio non conforme diventa con un clic un caso di test fallito (e quindi un ticket). |
 | **Code Inspector** | Per ogni elemento: selettore CSS, XPath, attributi ARIA, nome e ruolo accessibili calcolati, codice attuale e **codice corretto generato**, motivazione tecnica, link a W3C Understanding, How to Meet e Tecniche. |
 | **Archivio** | Salvataggio delle scansioni (con progetto, release e note) sul server. |
 | **Confronto** | Pre-fix / post-fix della **stessa pagina**: regole risolte, migliorate, peggiorate, nuove; elementi corretti e nuovi problemi. |
@@ -91,6 +94,8 @@ Interfaccia in italiano e inglese (pulsanti IT/EN), utilizzabile da smartphone.
 | `ALLOW_PRIVATE_HOSTS` | 0 | `1` permette localhost e reti interne (sviluppo, intranet, sito demo) |
 | `ENABLE_DEMO_SITE` | 1 | `0` disattiva il sito dimostrativo su `/demo-site/` |
 | `SCAN_PROXY` | – | Proxy in uscita per i browser (usa anche `HTTPS_PROXY`) |
+| `MAX_LINKED_DOCS` | 10 | PDF collegati analizzati per scansione (gli altri sono segnalati da verificare) |
+| `MAX_LINKED_DOC_MB` | 20 | Dimensione massima di un PDF collegato da analizzare |
 | `ADMIN_USERNAME`, `ADMIN_PASSWORD` | – | Se non ci sono utenti, crea all'avvio questo amministratore (invece del codice di configurazione) |
 | `SETUP_CODE` | casuale | Codice di configurazione fisso per il primo avvio |
 | `SESSION_DAYS` | 7 | Durata della sessione senza attività (giorni) |
@@ -108,7 +113,10 @@ Interfaccia in italiano e inglese (pulsanti IT/EN), utilizzabile da smartphone.
 
 ## Note e limiti
 
-- I test automatici trovano circa il 30–40% dei problemi: per la conformità servono i casi di test manuali.
+- I test automatici trovano circa il 30–40% dei problemi: per la conformità servono i casi di test manuali e la verifica guidata.
+- Ogni scansione riguarda una sola pagina (scelta voluta: niente scansione di interi siti). I criteri che dipendono da più pagine (es. 3.2.3, 3.2.4, 3.2.6) sono nella verifica guidata.
+- WCAG 2.4.11: vengono considerati gli elementi fissi o appiccicosi che coprono del tutto l'elemento con il focus; banner dei cookie e finestre non modali sono segnalati "da verificare".
+- PDF: i controlli riguardano la struttura del file (tag, lingua, titolo, testo, permessi); la qualità dei tag e dei testi alternativi va verificata con PAC o Acrobat.
 - I controlli sugli stati dinamici sono euristici: un messaggio senza parole tipiche di errore/stato può sfuggire, e i casi incerti sono segnalati come "da verificare".
 - Reflow (1.4.10): lo scorrimento orizzontale è una violazione solo a 320px CSS (usa zoom 400% nel multi-ambiente); a larghezze maggiori, come lo smartphone a 390px, è segnalato come "da verificare".
 - Il codice corretto è una proposta: i testi tra parentesi quadre sono segnaposto.

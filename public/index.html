@@ -64,6 +64,18 @@
             <input type="checkbox" id="bp" name="bp">
             <label for="bp" data-i18n="bpLabel">Includi anche le buone pratiche (non obbligatorie per WCAG)</label>
           </p>
+          <div class="scan-opts">
+            <label for="wcag-ver" data-i18n="wcagVersion">Standard</label>
+            <select id="wcag-ver" aria-describedby="wcag-ver-h">
+              <option value="2.2" data-i18n="ver22">WCAG 2.2 A/AA (consigliato)</option>
+              <option value="2.1" data-i18n="ver21">WCAG 2.1 A/AA (EN 301 549, linee guida AgID)</option>
+            </select>
+            <p id="wcag-ver-h" class="hint" data-i18n="wcagVersionHint">WCAG 2.2 aggiunge 6 criteri (focus non oscurato, trascinamento, dimensione dei bersagli, aiuto coerente, inserimento ridondante, autenticazione accessibile).</p>
+          </div>
+          <p class="check">
+            <input type="checkbox" id="scan-docs" name="scan-docs" checked>
+            <label for="scan-docs" data-i18n="docsLabel">Controlla anche i PDF e i documenti collegati alla pagina</label>
+          </p>
           <p class="check">
             <input type="checkbox" id="src-trace" name="src-trace" checked aria-describedby="src-trace-h">
             <label for="src-trace" data-i18n="srcTraceLabel">Risali al codice sorgente (file, componente e riga)</label>
@@ -110,11 +122,17 @@
           </figure>
         </div>
 
+        <section id="docs-box" class="card-box docs-box" hidden aria-labelledby="docs-title">
+          <h3 id="docs-title" data-i18n="docsTitle">Documenti collegati</h3>
+          <div id="docs-body"></div>
+        </section>
+
         <div class="notice" data-i18n-html="notice"></div>
 
         <div class="tabs" role="tablist" aria-labelledby="report-title">
           <button type="button" role="tab" id="tab-issues" aria-controls="panel-issues" aria-selected="true"><span data-i18n="tabIssues">Problemi rilevati</span> <span class="pill" id="pill-issues"></span></button>
           <button type="button" role="tab" id="tab-manual" aria-controls="panel-manual" aria-selected="false" tabindex="-1"><span data-i18n="tabPageTests">Casi di test</span> <span class="pill" id="pill-manual"></span></button>
+          <button type="button" role="tab" id="tab-guided" aria-controls="panel-guided" aria-selected="false" tabindex="-1"><span data-i18n="tabGuided">Verifica guidata</span> <span class="pill" id="pill-guided"></span></button>
           <button type="button" role="tab" id="tab-tickets" aria-controls="panel-tickets" aria-selected="false" tabindex="-1"><span data-i18n="tabTickets">Ticket bug</span> <span class="pill" id="pill-tickets"></span></button>
         </div>
 
@@ -144,6 +162,11 @@
         <div role="tabpanel" id="panel-manual" aria-labelledby="tab-manual" class="panel" hidden>
           <p data-i18n="pageTestsIntro">I criteri che uno strumento non può verificare del tutto vanno controllati con casi di test manuali. Qui trovi quelli collegati a questa pagina.</p>
           <div id="page-tests"></div>
+        </div>
+
+        <div role="tabpanel" id="panel-guided" aria-labelledby="tab-guided" class="panel" hidden>
+          <p data-i18n="guidedIntro">Verifica a mano, uno alla volta, i criteri che lo strumento non può controllare del tutto. Per ogni criterio trovi i passi da seguire e il risultato automatico su questa pagina; gli esiti si salvano con la scansione nell'archivio.</p>
+          <div id="guided"></div>
         </div>
 
         <div role="tabpanel" id="panel-tickets" aria-labelledby="tab-tickets" class="panel" hidden>
@@ -377,6 +400,7 @@
   <script src="charts.js"></script>
   <script src="inspector.js"></script>
   <script src="scan.js"></script>
+  <script src="guided.js"></script>
   <script src="archive.js"></script>
   <script src="tests.js"></script>
   <script src="flows.js"></script>

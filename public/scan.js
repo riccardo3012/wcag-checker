@@ -3,7 +3,7 @@
 /* Vista "Scansione": avvio, report, grafici, casi di test della pagina, ticket, salvataggio. */
 (() => {
   const { $, $$, esc, t, store } = App;
-  const { PRINCIPLES, CRITERIA } = App.data;
+  const { PRINCIPLES, CRITERIA, criteriaFor, versionOf, understanding } = App.data;
   const IMPACTS = ['critical', 'serious', 'moderate', 'minor'];
   const PRINCIPLE_KEYS = ['perceivable', 'operable', 'understandable', 'robust'];
   const MAX_ELEMENTS = 25;
@@ -28,7 +28,8 @@
   const principleOf = (r) => { const c = r.criteria.find((x) => CRITERIA[x]); return c ? CRITERIA[c].principle : null; };
   const principleName = (p) => (PRINCIPLES[p] ? `${PRINCIPLES[p].n}. ${PRINCIPLES[p][App.lang]}` : t('bestPractices'));
   const cmpCrit = (a, b) => { const pa = a.split('.').map(Number), pb = b.split('.').map(Number); return pa[0] - pb[0] || pa[1] - pb[1] || pa[2] - pb[2]; };
-  const wcagLink = (c) => `https://www.w3.org/WAI/WCAG21/Understanding/${CRITERIA[c] ? CRITERIA[c].slug : ''}.html`;
+  const wcagLink = (c) => understanding(c);
+  const ver = () => versionOf(report && report.standard);
   // Stessa pagina: host (senza www), percorso e parametri dell'URL (in qualsiasi ordine); il frammento # non conta.
   const pageId = (u) => {
     try {
@@ -63,7 +64,8 @@
     lastStatus = () => t('analyzing', url);
     statusEl.innerHTML = `<span class="spinner" aria-hidden="true"></span>${esc(lastStatus())}`;
     try {
-      const data = await App.api('POST', '/api/scan', { url, bestPractices: $('#bp').checked, sourceTrace: $('#src-trace').checked });
+      const data = await App.api('POST', '/api/scan', { url, bestPractices: $('#bp').checked, sourceTrace: $('#src-trace').checked,
+        wcagVersion: $('#wcag-ver').value, documents: $('#scan-docs').checked });
       load(data, null);
       const s = summary();
       lastStatus = () => t('done', s.rules, s.elements);
@@ -113,6 +115,31 @@
     for (const tc of pageTests) if (tc.status === 'fail') selectedTickets.add('tc:' + tc.id);
     renderPageTests();
     renderTickets();
+    renderDocs();
+    App.reportHooks.forEach((fn) => { try { fn(report); } catch (e) { console.error(e); } });
+  }
+
+  // --- Documenti collegati ----------------------------------------------------------------------
+  function renderDocs() {
+    const docs = report.documents || [];
+    $('#docs-box').hidden = !docs.length;
+    if (!docs.length) return;
+    const yn = (v, okWhenTrue = true) => (v === undefined || v === null ? '<span class="muted">—</span>' : (v === okWhenTrue ? `<span class="good-text">${esc(t('yes'))}</span>` : `<span class="bad-text">${esc(t('no'))}</span>`));
+    const name = (u) => { try { return decodeURIComponent(new URL(u).pathname.split('/').pop()) || u; } catch { return u; } };
+    const okN = docs.filter((d) => d.status === 'ok').length;
+    $('#docs-body').innerHTML = `<p class="hint">${esc(t('docsSummary', docs.length, okN))}</p>
+      <div class="table-wrap"><table class="data">
+        <caption class="sr">${esc(t('docsTitle'))}</caption>
+        <thead><tr><th scope="col">${esc(t('docName'))}</th><th scope="col">${esc(t('docPages'))}</th><th scope="col">${esc(t('docTagged'))}</th><th scope="col">${esc(t('docLang'))}</th><th scope="col">${esc(t('docTitleCol'))}</th><th scope="col">${esc(t('docText'))}</th><th scope="col">${esc(t('docResult'))}</th></tr></thead>
+        <tbody>${docs.map((d) => `<tr>
+          <th scope="row"><a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(name(d.url))}</a> <span class="muted small">${esc(d.type.toUpperCase())}${d.size ? ' · ' + (d.size < 1048576 ? Math.max(1, Math.round(d.size / 1024)) + ' KB' : (d.size / 1048576).toFixed(1) + ' MB') : ''}</span></th>
+          <td>${d.pages ? esc(d.pages) : '—'}</td>
+          <td>${d.status === 'ok' ? yn(d.tagged) : '—'}</td>
+          <td>${d.status === 'ok' && !d.encrypted ? (d.lang ? `<code>${esc(d.lang)}</code>` : yn(false)) : '—'}</td>
+          <td>${d.status === 'ok' && !d.encrypted ? (d.title ? esc(d.title) : yn(false)) : '—'}</td>
+          <td>${d.status === 'ok' ? (d.imageOnly ? `<span class="bad-text">${esc(t('docImageOnly'))}</span>` : yn(d.hasText)) : '—'}</td>
+          <td>${esc(t('docStatus_' + (d.status === 'error' ? 'error_' + (d.error || 'download') : d.status)))}</td>
+        </tr>`).join('')}</tbody></table></div>`;
   }
 
   function summary() {
@@ -168,6 +195,31 @@
     renderIssues();
     renderPageTests();
     renderTickets();
+    renderDocs();
+    App.reportHooks.forEach((fn) => { try { fn(report); } catch (e) { console.error(e); } });
+  }
+
+  // --- Documenti collegati ----------------------------------------------------------------------
+  function renderDocs() {
+    const docs = report.documents || [];
+    $('#docs-box').hidden = !docs.length;
+    if (!docs.length) return;
+    const yn = (v, okWhenTrue = true) => (v === undefined || v === null ? '<span class="muted">—</span>' : (v === okWhenTrue ? `<span class="good-text">${esc(t('yes'))}</span>` : `<span class="bad-text">${esc(t('no'))}</span>`));
+    const name = (u) => { try { return decodeURIComponent(new URL(u).pathname.split('/').pop()) || u; } catch { return u; } };
+    const okN = docs.filter((d) => d.status === 'ok').length;
+    $('#docs-body').innerHTML = `<p class="hint">${esc(t('docsSummary', docs.length, okN))}</p>
+      <div class="table-wrap"><table class="data">
+        <caption class="sr">${esc(t('docsTitle'))}</caption>
+        <thead><tr><th scope="col">${esc(t('docName'))}</th><th scope="col">${esc(t('docPages'))}</th><th scope="col">${esc(t('docTagged'))}</th><th scope="col">${esc(t('docLang'))}</th><th scope="col">${esc(t('docTitleCol'))}</th><th scope="col">${esc(t('docText'))}</th><th scope="col">${esc(t('docResult'))}</th></tr></thead>
+        <tbody>${docs.map((d) => `<tr>
+          <th scope="row"><a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(name(d.url))}</a> <span class="muted small">${esc(d.type.toUpperCase())}${d.size ? ' · ' + (d.size < 1048576 ? Math.max(1, Math.round(d.size / 1024)) + ' KB' : (d.size / 1048576).toFixed(1) + ' MB') : ''}</span></th>
+          <td>${d.pages ? esc(d.pages) : '—'}</td>
+          <td>${d.status === 'ok' ? yn(d.tagged) : '—'}</td>
+          <td>${d.status === 'ok' && !d.encrypted ? (d.lang ? `<code>${esc(d.lang)}</code>` : yn(false)) : '—'}</td>
+          <td>${d.status === 'ok' && !d.encrypted ? (d.title ? esc(d.title) : yn(false)) : '—'}</td>
+          <td>${d.status === 'ok' ? (d.imageOnly ? `<span class="bad-text">${esc(t('docImageOnly'))}</span>` : yn(d.hasText)) : '—'}</td>
+          <td>${esc(t('docStatus_' + (d.status === 'error' ? 'error_' + (d.error || 'download') : d.status)))}</td>
+        </tr>`).join('')}</tbody></table></div>`;
   }
 
   // --- Grafici ---------------------------------------------------------------------------
@@ -298,7 +350,7 @@
     const box = $('#page-tests');
     const done = pageTests.filter((tc) => tc.status !== 'not_run').length;
     $('#pill-manual').textContent = pageTests.length ? `${done}/${pageTests.length}` : '0';
-    const crits = Object.keys(CRITERIA).sort(cmpCrit);
+    const crits = criteriaFor(ver());
     box.innerHTML = `
       <div class="toolbar">
         <button type="button" id="pt-generate" class="ro-hide">${esc(t(pageTests.length ? 'ptGenerateMissing' : 'ptGenerate'))}</button>
@@ -330,7 +382,7 @@
     }], submitLabel: t('generate') });
     if (!v) return;
     App.saveScope(v);
-    let criteria = Object.keys(CRITERIA);
+    let criteria = criteriaFor(ver());
     if (v.which === 'manual') criteria = criteria.filter((c) => CRITERIA[c].auto === 'manual');
     if (v.which === 'failing') criteria = [...new Set(report.violations.flatMap((r) => r.criteria))].filter((c) => CRITERIA[c]);
     if (!criteria.length) { App.toast(t('ptNoneFailing')); return; }
@@ -375,7 +427,7 @@
       ].filter(Boolean).join('\n')).join('\n\n');
       // 2. Regola WCAG violata
       const rule = [
-        ...(r.criteria.length ? r.criteria.map((c) => `- WCAG 2.1 **${c} ${critName(c)}** (${t('level')} ${CRITERIA[c] ? CRITERIA[c].level : ''}) – ${wcagLink(c)}`) : [`- ${t('bestPractice')}`]),
+        ...(r.criteria.length ? r.criteria.map((c) => `- WCAG ${ver()} **${c} ${critName(c)}** (${t('level')} ${CRITERIA[c] ? CRITERIA[c].level : ''}) – ${wcagLink(c)}`) : [`- ${t('bestPractice')}`]),
         `- ${t('tAxeRule')}: \`${r.id}\` – ${r.helpUrl}`,
       ].join('\n');
       // 3. Risultato atteso: cosa deve succedere + codice corretto proposto
@@ -413,7 +465,7 @@
       `**${t('tcPreconditions')}:** ${tc.preconditions || '—'}`, '',
       `**${t('tcSteps')}:**`, ...(tc.steps || []).map((s, i) => `${i + 1}. ${s}`), '',
       `### ${t('tCode')}`, tc.notes && /[<>]/.test(tc.notes) ? '```html\n' + tc.notes.trim() + '\n```' : t('tCodeManual'), '',
-      `### ${t('tRule')}`, cr ? `- WCAG 2.1 **${tc.criterion} ${cr[App.lang].name}** (${t('level')} ${cr.level}) – ${wcagLink(tc.criterion)}` : tc.criterion, '',
+      `### ${t('tRule')}`, cr ? `- WCAG ${ver()} **${tc.criterion} ${cr[App.lang].name}** (${t('level')} ${cr.level}) – ${wcagLink(tc.criterion)}` : tc.criterion, '',
       `### ${t('tExpected')}`, tc.expected || '—', '',
       `### ${t('tActual')}`, tc.actual || '—',
     ].filter((x) => x !== null).join('\n');
@@ -661,12 +713,19 @@ h2, h3, h4, summary, .sel { break-after: avoid; }
   let printRestore = null;
   window.addEventListener('beforeprint', () => {
     const closed = $$('details.issue:not([open])');
-    const hidden = ['#panel-issues', '#panel-manual'].map((s) => $(s)).filter((p) => p.hidden);
+    const hidden = ['#panel-issues', '#panel-manual', '#panel-guided'].map((s) => $(s)).filter((p) => p.hidden);
     closed.forEach((d) => (d.open = true));
     hidden.forEach((p) => (p.hidden = false));
     printRestore = () => { closed.forEach((d) => (d.open = false)); hidden.forEach((p) => (p.hidden = true)); };
   });
   window.addEventListener('afterprint', () => { if (printRestore) printRestore(); printRestore = null; });
+
+  // Standard WCAG scelto (ricordato nel browser)
+  $('#wcag-ver').value = store.get('wcag-version', App.data.DEFAULT_VERSION);
+  $('#wcag-ver').addEventListener('change', () => store.set('wcag-version', $('#wcag-ver').value));
+  App.scanReport = () => report;
+  App.reloadPageTests = () => loadPageTests();
+  App.selectReportTab = (id) => selectTab(id);
 
   App.onLang(() => {
     if (scanning) btn.textContent = t('scanning');

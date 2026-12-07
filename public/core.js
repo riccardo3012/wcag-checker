@@ -14,6 +14,7 @@
     $, $$, esc, store,
     lang: store.get('wcag-lang', 'it') === 'en' ? 'en' : 'it',
     langListeners: [],
+    reportHooks: [], // funzioni chiamate a ogni rendering del report (es. verifica guidata)
     views: {},
     data: window.WCAG_DATA,
   };

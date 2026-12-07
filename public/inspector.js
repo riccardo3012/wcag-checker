@@ -179,11 +179,11 @@
   function references(rule) {
     const refs = [];
     for (const c of rule.criteria.filter((x) => CRITERIA[x])) {
-      refs.push({ href: `https://www.w3.org/WAI/WCAG21/Understanding/${CRITERIA[c].slug}.html`, label: `W3C Understanding ${c} ${CRITERIA[c][App.lang].name}` });
-      refs.push({ href: `https://www.w3.org/WAI/WCAG21/quickref/#${CRITERIA[c].slug}`, label: `W3C How to Meet ${c}` });
+      refs.push({ href: `https://www.w3.org/WAI/WCAG22/Understanding/${CRITERIA[c].slug}.html`, label: `W3C Understanding ${c} ${CRITERIA[c][App.lang].name}` });
+      refs.push({ href: `https://www.w3.org/WAI/WCAG22/quickref/#${CRITERIA[c].slug}`, label: `W3C How to Meet ${c}` });
     }
     const tech = TECHNIQUES[rule.id];
-    if (tech) refs.push({ href: `https://www.w3.org/WAI/WCAG21/Techniques/${tech[1]}/${tech[0]}`, label: `W3C ${t('technique')} ${tech[0]}` });
+    if (tech) refs.push({ href: `https://www.w3.org/WAI/WCAG22/Techniques/${tech[1]}/${tech[0]}`, label: `W3C ${t('technique')} ${tech[0]}` });
     if (rule.id.startsWith('aria') || ['button-name', 'link-name', 'dyn-focus-not-in-dialog'].includes(rule.id)) refs.push({ href: 'https://www.w3.org/WAI/ARIA/apg/', label: 'W3C ARIA Authoring Practices Guide' });
     if (rule.helpUrl) refs.push({ href: rule.helpUrl, label: rule.custom ? 'W3C' : `Deque axe: ${rule.id}` });
     return refs;

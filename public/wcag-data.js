@@ -1,4 +1,4 @@
-/* Dati WCAG 2.1 bilingui (italiano / inglese), condivisi dal client. */
+/* Dati WCAG 2.1 e 2.2 bilingui (italiano / inglese), condivisi da client e server. */
 (function (root) {
   'use strict';
 
@@ -10,10 +10,11 @@
   };
   const PRINCIPLE_BY_N = { 1: 'perceivable', 2: 'operable', 3: 'understandable', 4: 'robust' };
 
-  // Criteri di successo WCAG 2.1 A e AA.
+  // Criteri di successo WCAG 2.1 e 2.2, livelli A e AA.
   // auto: 'partial' = alcuni aspetti sono verificati automaticamente; 'manual' = solo verifica manuale.
   // check: come verificarlo a mano.
-  const C = (level, auto, slug, it, en) => ({ level, auto, slug, it, en });
+  // since: versione WCAG in cui il criterio è stato introdotto; obsolete: rimosso da WCAG 2.2.
+  const C = (level, auto, slug, it, en, since = '2.0') => ({ level, auto, slug, it, en, since });
   const CRITERIA = {
     '1.1.1': C('A', 'partial', 'non-text-content',
       { name: 'Contenuti non testuali', check: 'Lo strumento controlla che l\'attributo alt esista, non che sia corretto. Verifica che ogni testo alternativo descriva davvero il contenuto o la funzione dell\'immagine, e che le immagini decorative abbiano alt="".' },
@@ -114,6 +115,9 @@
     '2.4.7': C('AA', 'manual', 'focus-visible',
       { name: 'Focus visibile', check: 'Naviga con Tab: l\'elemento con il focus deve essere sempre chiaramente evidenziato.' },
       { name: 'Focus Visible', check: 'Tab through the page: the focused element must always be clearly highlighted.' }),
+    '2.4.11': C('AA', 'partial', 'focus-not-obscured-minimum',
+      { name: 'Focus non oscurato (minimo)', check: 'Naviga con Tab: l\'elemento con il focus non deve mai essere completamente nascosto da contenuti dell\'autore (intestazioni o piè di pagina fissi, banner dei cookie, chat, pannelli non modali).' },
+      { name: 'Focus Not Obscured (Minimum)', check: 'Tab through the page: the focused element must never be entirely hidden by author content (sticky headers or footers, cookie banners, chat widgets, non-modal panels).' }, '2.2'),
     '2.5.1': C('A', 'manual', 'pointer-gestures',
       { name: 'Movimenti del puntatore', check: 'Le funzioni con gesti multi-dito o tracciati (pinch, swipe) devono avere un\'alternativa a singolo tocco.' },
       { name: 'Pointer Gestures', check: 'Multipoint or path-based gestures (pinch, swipe) must have a single-pointer alternative.' }),
@@ -126,6 +130,12 @@
     '2.5.4': C('A', 'manual', 'motion-actuation',
       { name: 'Azionamento da movimento', check: 'Le funzioni attivate scuotendo o inclinando il dispositivo devono avere un\'alternativa e poter essere disattivate.' },
       { name: 'Motion Actuation', check: 'Functions triggered by shaking or tilting must have an alternative and be possible to disable.' }),
+    '2.5.7': C('AA', 'partial', 'dragging-movements',
+      { name: 'Movimenti di trascinamento', check: 'Ogni funzione che usa il trascinamento (slider, liste ordinabili, mappe, caricamento file) deve avere un\'alternativa con un solo puntatore senza trascinare (clic o tocco), salvo che il trascinamento sia essenziale.' },
+      { name: 'Dragging Movements', check: 'Every function that uses dragging (sliders, sortable lists, maps, file drop) must have a single-pointer alternative without dragging (click or tap), unless dragging is essential.' }, '2.2'),
+    '2.5.8': C('AA', 'partial', 'target-size-minimum',
+      { name: 'Dimensione del bersaglio (minima)', check: 'I bersagli dei puntatori devono misurare almeno 24×24 px CSS oppure avere abbastanza spazio intorno. Eccezioni: link dentro il testo, controlli nativi non modificati, controlli equivalenti altrove, presentazione essenziale.' },
+      { name: 'Target Size (Minimum)', check: 'Pointer targets must be at least 24×24 CSS px or have enough spacing around them. Exceptions: links inside text, unmodified native controls, equivalent controls elsewhere, essential presentation.' }, '2.2'),
     '3.1.1': C('A', 'partial', 'language-of-page',
       { name: 'Lingua della pagina', check: 'Lo strumento verifica che lang esista: controlla che corrisponda alla lingua reale della pagina.' },
       { name: 'Language of Page', check: 'The tool checks lang exists: make sure it matches the real page language.' }),
@@ -144,6 +154,9 @@
     '3.2.4': C('AA', 'manual', 'consistent-identification',
       { name: 'Identificazione coerente', check: 'Componenti con la stessa funzione (es. icona di ricerca) devono avere la stessa etichetta in tutto il sito.' },
       { name: 'Consistent Identification', check: 'Components with the same function (e.g. search icon) must be labelled consistently across the site.' }),
+    '3.2.6': C('A', 'manual', 'consistent-help',
+      { name: 'Aiuto coerente', check: 'Se un meccanismo di aiuto (contatti, telefono, chat, FAQ, modulo di assistenza) è ripetuto su più pagine, deve comparire nello stesso ordine relativo rispetto agli altri contenuti in tutte le pagine.' },
+      { name: 'Consistent Help', check: 'If a help mechanism (contact details, phone, chat, FAQ, support form) is repeated on several pages, it must appear in the same relative order with respect to other content on every page.' }, '2.2'),
     '3.3.1': C('A', 'manual', 'error-identification',
       { name: 'Identificazione di errori', check: 'Invia i moduli con errori: il campo errato e il problema devono essere descritti a testo, non solo col colore.' },
       { name: 'Error Identification', check: 'Submit forms with errors: the field in error and the problem must be described in text, not only by colour.' }),
@@ -156,6 +169,12 @@
     '3.3.4': C('AA', 'manual', 'error-prevention-legal-financial-data',
       { name: 'Prevenzione degli errori (legali, finanziari, dati)', check: 'Per acquisti, contratti o modifiche di dati: deve essere possibile rivedere, confermare o annullare l\'invio.' },
       { name: 'Error Prevention (Legal, Financial, Data)', check: 'For purchases, contracts or data changes: users must be able to review, confirm or undo the submission.' }),
+    '3.3.7': C('A', 'manual', 'redundant-entry',
+      { name: 'Inserimento ridondante', check: 'Nello stesso processo (es. checkout, domanda online) le informazioni già inserite non vanno richieste di nuovo: devono essere precompilate o selezionabili, salvo motivi di sicurezza, necessità essenziale o dati non più validi.' },
+      { name: 'Redundant Entry', check: 'Within the same process (e.g. checkout, online application) information already entered must not be asked again: it must be auto-filled or selectable, unless needed for security, essential, or no longer valid.' }, '2.2'),
+    '3.3.8': C('AA', 'partial', 'accessible-authentication-minimum',
+      { name: 'Autenticazione accessibile (minima)', check: 'L\'accesso non deve richiedere un test cognitivo (ricordare o trascrivere password e codici, risolvere enigmi) senza alternativa: deve essere possibile incollare e usare il gestore di password, oppure accedere con link via email, passkey o riconoscimento di oggetti.' },
+      { name: 'Accessible Authentication (Minimum)', check: 'Signing in must not require a cognitive function test (remembering or transcribing passwords and codes, solving puzzles) without an alternative: pasting and password managers must work, or sign-in via email link, passkey or object recognition.' }, '2.2'),
     '4.1.1': C('A', 'partial', 'parsing',
       { name: 'Parsing (obsoleto in WCAG 2.2)', check: 'Criterio considerato sempre soddisfatto nelle versioni recenti: gli ID duplicati rilevanti sono coperti dal 4.1.2.' },
       { name: 'Parsing (obsolete in WCAG 2.2)', check: 'Considered always satisfied in recent guidance: relevant duplicate IDs are covered by 4.1.2.' }),
@@ -167,6 +186,63 @@
       { name: 'Status Messages', check: 'Messages like "Added to cart" or "3 results" must be announced by screen readers (role="status" or aria-live) without moving focus.' }),
   };
   for (const k of Object.keys(CRITERIA)) CRITERIA[k].principle = PRINCIPLE_BY_N[k[0]];
+  CRITERIA['4.1.1'].obsolete = '2.2';
+
+  // Versioni supportate. WCAG 2.2 aggiunge 6 criteri A/AA e rende obsoleto il 4.1.1.
+  const VERSIONS = ['2.2', '2.1'];
+  const DEFAULT_VERSION = '2.2';
+  const cmpCrit = (a, b) => { const pa = a.split('.').map(Number), pb = b.split('.').map(Number); return pa[0] - pb[0] || pa[1] - pb[1] || pa[2] - pb[2]; };
+  function criteriaFor(version = DEFAULT_VERSION) {
+    const v = VERSIONS.includes(version) ? version : DEFAULT_VERSION;
+    return Object.keys(CRITERIA).filter((k) => {
+      const c = CRITERIA[k];
+      if (Number(c.since) > Number(v)) return false;
+      if (c.obsolete && Number(c.obsolete) <= Number(v)) return false;
+      return true;
+    }).sort(cmpCrit);
+  }
+  const versionOf = (standard) => (/2\.1/.test(String(standard || '')) ? '2.1' : /2\.2/.test(String(standard || '')) ? '2.2' : '2.1');
+  const understanding = (c) => `https://www.w3.org/WAI/WCAG22/Understanding/${CRITERIA[c] ? CRITERIA[c].slug : ''}.html`;
+
+  // Come verificare a mano, passo per passo: [italiano, inglese]. Per gli altri criteri vale il testo "check".
+  const STEPS = {
+    '1.1.1': [['Individua tutte le immagini, icone e grafici della pagina', 'Ispeziona il testo alternativo (alt, aria-label) di ciascuno', 'Verifica che descriva contenuto o funzione; che le immagini decorative abbiano alt=""'],
+      ['Find all images, icons and charts on the page', 'Inspect each text alternative (alt, aria-label)', 'Check it describes content or purpose; decorative images use alt=""']],
+    '1.3.1': [['Apri il pannello delle intestazioni del lettore di schermo (NVDA: Ins+F7)', 'Confronta titoli, elenchi, tabelle e landmark con la struttura visiva', 'Verifica che i gruppi di campi abbiano fieldset/legend'],
+      ['Open the screen reader elements list (NVDA: Ins+F7)', 'Compare headings, lists, tables and landmarks with the visual structure', 'Check that field groups use fieldset/legend']],
+    '1.3.2': [['Disattiva i fogli di stile o naviga con lo screen reader (freccia giù)', 'Leggi il contenuto in sequenza'], ['Disable stylesheets or browse with a screen reader (down arrow)', 'Read the content in sequence']],
+    '1.4.1': [['Attiva la simulazione in scala di grigi (DevTools > Rendering)', 'Controlla link nel testo, errori dei moduli, stati e legende dei grafici'], ['Enable greyscale emulation (DevTools > Rendering)', 'Check inline links, form errors, states and chart legends']],
+    '1.4.3': [['Individua testo su immagini, gradienti e negli stati hover/focus/disabilitato', 'Misura il contrasto con il verificatore contrasto dello strumento'], ['Find text over images, gradients and in hover/focus/disabled states', 'Measure contrast with the tool\'s contrast checker']],
+    '1.4.4': [['Imposta lo zoom del browser al 200%', 'Scorri tutta la pagina e apri menu e modali'], ['Set browser zoom to 200%', 'Scroll the whole page and open menus and dialogs']],
+    '1.4.10': [['Imposta la finestra a 1280px di larghezza', 'Imposta lo zoom al 400%', 'Scorri tutta la pagina in verticale'], ['Set the window to 1280px wide', 'Set zoom to 400%', 'Scroll the whole page vertically']],
+    '1.4.11': [['Individua bordi dei campi, icone, focus e parti di grafici', 'Misura il contrasto rispetto ai colori adiacenti'], ['Find field borders, icons, focus indicators and chart parts', 'Measure contrast against adjacent colours']],
+    '1.4.12': [['Applica un bookmarklet di spaziatura del testo (WCAG 1.4.12)', 'Controlla pulsanti, menu e riquadri a dimensione fissa'], ['Apply a text-spacing bookmarklet (WCAG 1.4.12)', 'Check buttons, menus and fixed-size boxes']],
+    '1.4.13': [['Passa il mouse o porta il focus su elementi con tooltip/menu', 'Premi Esc', 'Sposta il puntatore sopra il contenuto comparso'], ['Hover or focus elements with tooltips/menus', 'Press Esc', 'Move the pointer over the revealed content']],
+    '2.1.1': [['Scollega il mouse', 'Naviga con Tab/Shift+Tab, Invio, Spazio e frecce', 'Usa menu, modali, slider, carousel e moduli'], ['Put the mouse aside', 'Navigate with Tab/Shift+Tab, Enter, Space and arrows', 'Operate menus, dialogs, sliders, carousels and forms']],
+    '2.1.2': [['Naviga con Tab attraverso tutti i componenti, inclusi video e iframe', 'Prova a uscire da ciascuno con Tab, Shift+Tab ed Esc'], ['Tab through all components, including videos and iframes', 'Try to leave each one with Tab, Shift+Tab and Esc']],
+    '2.4.1': [['Carica la pagina e premi Tab una volta', 'Attiva il link "Vai al contenuto"'], ['Load the page and press Tab once', 'Activate the "Skip to content" link']],
+    '2.4.3': [['Naviga con Tab dall\'inizio alla fine', 'Apri una modale e verifica dove si trova il focus', 'Chiudi la modale e verifica che il focus torni al pulsante di apertura'], ['Tab from start to end', 'Open a dialog and check where focus is', 'Close the dialog and check focus returns to the trigger']],
+    '2.4.4': [['Elenca i link con lo screen reader (NVDA: Ins+F7)', 'Leggi ogni link fuori contesto'], ['List links with a screen reader (NVDA: Ins+F7)', 'Read each link out of context']],
+    '2.4.6': [['Leggi tutte le intestazioni e le etichette dei campi'], ['Read all headings and field labels']],
+    '2.4.7': [['Naviga con Tab su tutti gli elementi interattivi', 'Osserva l\'indicatore di focus su ciascuno'], ['Tab through all interactive elements', 'Watch the focus indicator on each one']],
+    '2.4.11': [['Chiudi o accetta il banner dei cookie solo dopo il test: deve essere considerato anche lui', 'Naviga con Tab e Shift+Tab su tutta la pagina, anche scorrendo', 'Per ogni elemento con il focus verifica che almeno una parte resti visibile sopra intestazioni fisse, banner e chat'],
+      ['Leave the cookie banner open at first: it counts too', 'Tab and Shift+Tab through the whole page, including after scrolling', 'For each focused element check that at least part of it stays visible above sticky headers, banners and chat widgets']],
+    '2.5.7': [['Individua slider, liste ordinabili, mappe, carousel trascinabili e aree di caricamento file', 'Prova a usare ciascuno solo con clic o tocchi singoli (senza trascinare)', 'Verifica che esista un\'alternativa: pulsanti, campi, menu'],
+      ['Find sliders, sortable lists, maps, draggable carousels and file drop areas', 'Try to operate each one with single clicks or taps only (no dragging)', 'Check an alternative exists: buttons, fields, menus']],
+    '2.5.8': [['Rivedi gli elementi segnalati dalla regola target-size', 'Controlla icone, pulsanti piccoli, paginazione, chip e controlli personalizzati', 'Misura con DevTools: almeno 24×24 px CSS, o un cerchio di 24 px centrato che non tocca altri bersagli'],
+      ['Review the elements flagged by the target-size rule', 'Check icons, small buttons, pagination, chips and custom controls', 'Measure in DevTools: at least 24×24 CSS px, or a 24 px circle centred on it not touching other targets']],
+    '3.2.6': [['Apri almeno 3 pagine del sito (home, una pagina interna, un modulo)', 'Individua i meccanismi di aiuto: contatti, telefono, chat, FAQ', 'Verifica che compaiano nello stesso ordine relativo in tutte le pagine'],
+      ['Open at least 3 pages (home, an inner page, a form)', 'Find help mechanisms: contact details, phone, chat, FAQ', 'Check they appear in the same relative order on every page']],
+    '3.3.1': [['Invia il modulo vuoto o con dati errati', 'Ascolta con lo screen reader cosa viene annunciato', 'Controlla il testo dei messaggi di errore'], ['Submit the form empty or with invalid data', 'Listen to what the screen reader announces', 'Check the error message text']],
+    '3.3.2': [['Controlla ogni campo del modulo', 'Verifica etichette visibili e indicazioni sul formato'], ['Check every form field', 'Verify visible labels and format hints']],
+    '3.3.7': [['Completa un processo in più passaggi (checkout, registrazione, domanda)', 'Annota i dati inseriti in ogni passaggio', 'Verifica che quelli già dati non vengano richiesti di nuovo, o siano precompilati / selezionabili (es. "indirizzo di fatturazione uguale")'],
+      ['Complete a multi-step process (checkout, sign-up, application)', 'Note the data entered at each step', 'Check that data already given is not asked again, or is pre-filled / selectable (e.g. "billing address same as shipping")']],
+    '3.3.8': [['Apri la pagina di accesso', 'Incolla nome utente e password dagli appunti e prova il gestore di password del browser', 'Se c\'è un CAPTCHA o un codice da trascrivere, verifica che esista un\'alternativa (audio non basta se richiede trascrizione: serve es. link via email, passkey, riconoscimento di oggetti)'],
+      ['Open the sign-in page', 'Paste the username and password from the clipboard and try the browser password manager', 'If there is a CAPTCHA or a code to transcribe, check an alternative exists (e.g. email link, passkey, object recognition)']],
+    '4.1.2': [['Avvia uno screen reader (NVDA o VoiceOver)', 'Porta il focus su ogni componente personalizzato (tab, accordion, menu, switch)', 'Cambia il loro stato'], ['Start a screen reader (NVDA or VoiceOver)', 'Focus each custom widget (tabs, accordions, menus, switches)', 'Change their state']],
+    '4.1.3': [['Avvia uno screen reader', 'Esegui azioni che producono messaggi (aggiungi al carrello, ricerca, invio modulo)', 'Ascolta se il messaggio viene annunciato senza spostare il focus'], ['Start a screen reader', 'Perform actions that produce messages (add to cart, search, submit)', 'Listen for the message being announced without moving focus']],
+  };
+  const stepsFor = (c, lang = 'it') => (STEPS[c] ? STEPS[c][lang === 'en' ? 1 : 0] : [CRITERIA[c][lang === 'en' ? 'en' : 'it'].check]);
 
   // Suggerimenti di correzione per regola axe: [italiano, inglese].
   const FIXES = {
@@ -238,8 +314,21 @@
     'td-headers-attr': ['L\'attributo headers deve riferirsi solo a ID di celle della stessa tabella.', 'The headers attribute must reference only cell IDs in the same table.'],
     'th-has-data-cells': ['Ogni <th> deve riferirsi ad almeno una cella di dati.', 'Each <th> must refer to at least one data cell.'],
     'valid-lang': ['Usa codici lingua validi negli attributi lang interni (es. lang="en").', 'Use valid language codes in inner lang attributes (e.g. lang="it").'],
+    'target-size': ['Rendi i bersagli di almeno 24×24 px CSS (es. min-width/min-height: 24px e padding) oppure lascia abbastanza spazio tra un bersaglio e l\'altro.', 'Make targets at least 24×24 CSS px (e.g. min-width/min-height: 24px plus padding) or leave enough space between targets.'],
+    'wcag22-focus-obscured': ['Evita che intestazioni, piè di pagina o banner fissi coprano l\'elemento con il focus: usa scroll-padding-top/scroll-margin pari all\'altezza dell\'elemento fisso, oppure rendi il banner non fisso o richiudibile.', 'Keep sticky headers, footers or banners from covering the focused element: use scroll-padding-top/scroll-margin equal to the fixed element height, or make the banner non-sticky or dismissible.'],
+    'wcag22-paste-blocked': ['Rimuovi i blocchi su incolla (onpaste="return false", preventDefault sull\'evento paste) dai campi di accesso.', 'Remove paste blocking (onpaste="return false", preventDefault on paste) from sign-in fields.'],
+    'wcag22-autocomplete-off': ['Usa autocomplete="current-password" (o "new-password") sulla password e autocomplete="username" sul nome utente.', 'Use autocomplete="current-password" (or "new-password") on passwords and autocomplete="username" on the user field.'],
+    'wcag22-auth-captcha': ['Offri un\'alternativa al CAPTCHA cognitivo: riconoscimento di oggetti, verifica invisibile, link via email, passkey o assistenza.', 'Offer an alternative to the cognitive CAPTCHA: object recognition, invisible verification, email link, passkey or support.'],
+    'wcag22-dragging': ['Aggiungi un\'alternativa senza trascinamento: pulsanti su/giù, menu "sposta in…", clic su origine e destinazione, campi numerici.', 'Add a non-dragging alternative: up/down buttons, a "move to…" menu, click source then target, numeric fields.'],
+    'pdf-untagged': ['Esporta di nuovo il PDF con i tag (Word: Salva come PDF > Opzioni > "Tag della struttura del documento"; InDesign: "Crea PDF con tag"), poi verifica con il controllo accessibilità di Acrobat o PAC.', 'Export the PDF again with tags (Word: Save as PDF > Options > "Document structure tags"; InDesign: "Create Tagged PDF"), then check with the Acrobat accessibility checker or PAC.'],
+    'pdf-image-only': ['Pubblica il documento originale in formato testo (o HTML); in alternativa applica l\'OCR e aggiungi i tag.', 'Publish the original document as text (or HTML); otherwise run OCR and add tags.'],
+    'pdf-no-lang': ['Imposta la lingua del documento (Acrobat: File > Proprietà > Avanzate > Lingua; Word: lingua di revisione prima dell\'esportazione).', 'Set the document language (Acrobat: File > Properties > Advanced > Language; Word: proofing language before export).'],
+    'pdf-no-title': ['Imposta il titolo nelle proprietà del documento (Word: File > Informazioni > Titolo) prima di esportare.', 'Set the title in the document properties (Word: File > Info > Title) before exporting.'],
+    'pdf-title-hidden': ['Acrobat: File > Proprietà > Vista iniziale > Mostra: "Titolo documento".', 'Acrobat: File > Properties > Initial View > Show: "Document Title".'],
+    'pdf-access-blocked': ['Nelle impostazioni di sicurezza consenti "Abilita l\'accesso al testo per i dispositivi di lettura dello schermo".', 'In the security settings allow "Enable text access for screen reader devices".'],
+    'doc-manual-check': ['Verifica il documento con il controllo accessibilità dell\'applicazione (Word/Excel/PowerPoint: Revisione > Verifica accessibilità) o pubblica una versione HTML o PDF taggata.', 'Check the document with the application accessibility checker (Word/Excel/PowerPoint: Review > Check Accessibility) or publish an HTML or tagged PDF version.'],
     'video-caption': ['Aggiungi sottotitoli con <track kind="captions" srclang="it" src="…">.', 'Add captions with <track kind="captions" srclang="en" src="…">.'],
   };
 
-  root.WCAG_DATA = { PRINCIPLES, CRITERIA, FIXES };
+  root.WCAG_DATA = { PRINCIPLES, CRITERIA, FIXES, STEPS, VERSIONS, DEFAULT_VERSION, criteriaFor, versionOf, understanding, stepsFor, cmpCrit };
 })(typeof window !== 'undefined' ? window : globalThis);

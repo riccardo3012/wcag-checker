@@ -5,7 +5,7 @@ const express = require('express');
 const db = require('./lib/db');
 const { scan, scanMatrix, VARIANTS } = require('./lib/scanner');
 const { htmlToPdf } = require('./lib/pdf');
-const { sanitizeReport } = require('./lib/report-schema');
+const { sanitizeReport, sanitizeChecklist } = require('./lib/report-schema');
 const { closeBrowsers, engineAvailability, ENGINES, DEVICES, pageKey } = require('./lib/browser');
 const { compareReports } = require('./lib/compare');
 const testcases = require('./lib/testcases');
@@ -127,7 +127,11 @@ app.delete('/api/users/:id', wrap(async (req, res) => ((await auth.deleteUser(re
 app.post('/api/scan', wrap(async (req, res) => {
   const url = str(req.body?.url, 2048);
   if (!url) return res.status(400).json({ error: 'empty_url' });
-  return limited(() => scan(url, { includeBestPractices: !!req.body.bestPractices, env: req.body.env || {}, sourceTrace: req.body.sourceTrace !== false }));
+  const b = req.body;
+  return limited(() => scan(url, {
+    includeBestPractices: !!b.bestPractices, env: b.env || {}, sourceTrace: b.sourceTrace !== false,
+    version: b.wcagVersion === '2.1' ? '2.1' : '2.2', documents: b.documents !== false, wcag22Checks: true,
+  }));
 }));
 
 app.get('/api/engines', wrap(async () => ({ availability: await engineAvailability(), engines: ENGINES, devices: Object.keys(DEVICES), variants: Object.keys(VARIANTS) })));
@@ -171,6 +175,7 @@ app.patch('/api/scans/:id', wrap(async (req, res) => {
   const s = await dashboard.scans.get(req.params.id);
   if (!s) return notFound(res);
   for (const k of ['name', 'project', 'release', 'notes']) if (typeof req.body[k] === 'string') s[k] = str(req.body[k], k === 'notes' ? 2000 : 120);
+  if (req.body.checklist !== undefined) { s.checklist = sanitizeChecklist(req.body.checklist); s.checklistBy = req.user.name; }
   await dashboard.scans.put(s);
   return dashboard.scanSummary(s);
 }));
@@ -253,7 +258,7 @@ app.get('/api/runs/:id', wrap(async (req, res) => (await flowsLib.runs.get(req.p
 
 // --- Dashboard ---------------------------------------------------------------------------------------
 app.get('/api/projects', wrap(async () => dashboard.projects()));
-app.get('/api/dashboard', wrap(async (req) => dashboard.compute({ project: str(req.query.project, 120), release: str(req.query.release, 120) })));
+app.get('/api/dashboard', wrap(async (req) => dashboard.compute({ project: str(req.query.project, 120), release: str(req.query.release, 120), version: str(req.query.version, 5) })));
 app.post('/api/demo', wrap(async () => dashboard.seedDemo()));
 app.delete('/api/demo', wrap(async () => { await dashboard.removeDemo(); return { ok: true }; }));
 
