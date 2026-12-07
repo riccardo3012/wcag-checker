@@ -1,6 +1,12 @@
 /* Testi aggiuntivi v0.5 (accesso e utenti, source map, WCAG 2.2, documenti collegati, verifica guidata). */
 (() => {
   const it = {
+    // 0.5.2
+    cmp_not_verified: 'Non verificata', cmpNotVerifiedRules: 'Regole non verificate in una delle due scansioni',
+    cmpNotRunIn_before: 'controllo non eseguito nella prima scansione', cmpNotRunIn_after: 'controllo non eseguito nella seconda scansione',
+    cmpScopeDiff: 'Le due scansioni non hanno lo stesso profilo.', cmpScopeDiffHint: 'Sono confrontati solo i controlli eseguiti in entrambe; gli altri risultano "Non verificata" e non contano come corretti o nuovi.',
+    cmpScopeBp: 'buone pratiche', cmpScopeDocs: 'documenti collegati', cmpScopeLegacy: 'salvata con una versione precedente (profilo ricostruito)',
+    docPagesNoText: (p) => `pagine senza testo: ${p}`,
     // Accesso
     navUsers: 'Utenti', logout: 'Esci', saved: 'Salvato.',
     loginTitle: 'Accedi a WCAG Checker', loginIntro: 'Inserisci le tue credenziali.', loginBtn: 'Accedi',
@@ -73,6 +79,12 @@
     tSourceFile: 'File sorgente', srcCopy: 'Copia percorso', srcCompDef: 'riga in cui è definito il componente (build di produzione con source map)',
   };
   const en = {
+    // 0.5.2
+    cmp_not_verified: 'Not verified', cmpNotVerifiedRules: 'Rules not checked in one of the two scans',
+    cmpNotRunIn_before: 'check not run in the first scan', cmpNotRunIn_after: 'check not run in the second scan',
+    cmpScopeDiff: 'The two scans do not have the same profile.', cmpScopeDiffHint: 'Only checks run in both are compared; the others show as "Not verified" and do not count as fixed or new.',
+    cmpScopeBp: 'best practices', cmpScopeDocs: 'linked documents', cmpScopeLegacy: 'saved with an earlier version (profile reconstructed)',
+    docPagesNoText: (p) => `pages without text: ${p}`,
     navUsers: 'Users', logout: 'Sign out', saved: 'Saved.',
     loginTitle: 'Sign in to WCAG Checker', loginIntro: 'Enter your credentials.', loginBtn: 'Sign in',
     setupTitle: 'Initial setup', setupIntro: 'There are no users yet. Create the administrator account: the setup code is printed in the window where you started the server.',

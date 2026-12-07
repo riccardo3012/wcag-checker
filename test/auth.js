@@ -102,6 +102,33 @@ const freePort = () => new Promise((r) => { const s = net.createServer().listen(
     assert.strictEqual((await call('GET', '/api/users', { cookie: editor })).status, 403);
     assert.strictEqual((await call('POST', '/api/users', { cookie: editor, body: { username: 'x1', role: 'admin', password: 'password-lunga' } })).status, 403);
   });
+  await check('verifica guidata: un criterio alla volta, autore e data dal server, nessun esito perso', async () => {
+    const report = { finalUrl: 'https://esempio.it/', title: 'Esempio', violations: [], incomplete: [], scannedAt: new Date().toISOString(),
+      checklist: { '1.1.1': { s: 'pass', note: 'ok', by: 'falso', at: '2000-01-01T00:00:00.000Z' } } };
+    const saved = await call('POST', '/api/scans', { cookie: editor, body: { report, name: 'Checklist' } });
+    assert.strictEqual(saved.status, 200);
+    const id = saved.data.id;
+    const first = (await call('GET', '/api/scans/' + id, { cookie: editor })).data.checklist['1.1.1'];
+    assert.strictEqual(first.by, 'anna');
+    assert.notStrictEqual(first.at, '2000-01-01T00:00:00.000Z');
+    // due persone salvano criteri diversi nello stesso momento (copie diverse dello stesso report)
+    const put = (cookie, c, body) => call('PUT', `/api/scans/${id}/checklist/${c}`, { cookie, body });
+    const [a, b] = await Promise.all([put(admin, '2.4.7', { s: 'fail', note: 'focus invisibile', by: 'falso' }), put(editor, '1.4.3', { s: 'pass', note: '' })]);
+    assert.strictEqual(a.status, 200); assert.strictEqual(b.status, 200);
+    let cl = (await call('GET', '/api/scans/' + id, { cookie: editor })).data.checklist;
+    assert.deepStrictEqual(Object.keys(cl).sort(), ['1.1.1', '1.4.3', '2.4.7']);
+    assert.strictEqual(cl['2.4.7'].by, 'Ric');
+    assert.strictEqual(cl['1.4.3'].by, 'anna');
+    // il vecchio salvataggio dell'intera checklist non sovrascrive più nulla
+    await call('PATCH', '/api/scans/' + id, { cookie: editor, body: { checklist: { '3.1.1': { s: 'pass' } } } });
+    // cancellazione di un criterio, valori non validi e permessi
+    assert.strictEqual((await put(editor, '1.4.3', { s: null })).status, 200);
+    assert.strictEqual((await put(editor, '1.4.3', { s: 'forse' })).status, 400);
+    assert.strictEqual((await put(editor, 'abc', { s: 'pass' })).status, 400);
+    assert.strictEqual((await put(viewer, '1.4.3', { s: 'pass' })).status, 403);
+    cl = (await call('GET', '/api/scans/' + id, { cookie: editor })).data.checklist;
+    assert.deepStrictEqual(Object.keys(cl).sort(), ['1.1.1', '2.4.7']);
+  });
   await check('richieste da un altro sito (CSRF) rifiutate', async () => {
     const r = await call('POST', '/api/testcases', { cookie: editor, headers: { origin: 'https://sito-malevolo.example' }, body: { criterion: '1.1.1', title: 'x' } });
     assert.strictEqual(r.status, 403);

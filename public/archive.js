@@ -91,7 +91,7 @@
   App.route('archive', { show: load });
 
   // --- Confronto ---------------------------------------------------------------------------
-  const STATUS_CLS = { fixed: 'ok', improved: 'ok', unchanged: 'manual', changed: 'moderate', regressed: 'serious', new: 'critical' };
+  const STATUS_CLS = { fixed: 'ok', improved: 'ok', unchanged: 'manual', changed: 'moderate', regressed: 'serious', new: 'critical', not_verified: 'manual' };
   let lastCompare = null;
 
   async function showCompare(param) {
@@ -103,6 +103,16 @@
       lastCompare = await App.api('GET', `/api/compare?before=${encodeURIComponent(a)}&after=${encodeURIComponent(b)}`);
       renderCompare();
     } catch (err) { box.innerHTML = `<p class="error">${esc(err.message)}</p>`; }
+  }
+
+  // Avviso quando le due scansioni non hanno lo stesso profilo (versione, livelli, opzioni)
+  function scopeNotice(c) {
+    const sc = c.scope;
+    if (!sc || sc.same) return '';
+    const desc = (p) => [`WCAG ${p.version} ${p.levels.join('/')}`, p.bestPractices ? t('cmpScopeBp') : '', p.documents ? t('cmpScopeDocs') : '',
+      p.legacy ? t('cmpScopeLegacy') : ''].filter(Boolean).join(' · ');
+    return `<div class="notice warn" role="note"><p><strong>${esc(t('cmpScopeDiff'))}</strong> ${esc(t('cmpScopeDiffHint'))}</p>
+      <ul><li>${esc(t('before'))}: ${esc(desc(sc.before))}</li><li>${esc(t('after'))}: ${esc(desc(sc.after))}</li></ul></div>`;
   }
 
   function renderCompare() {
@@ -119,12 +129,14 @@
         <div class="arrow" aria-hidden="true">→</div>
         <div class="card"><span class="l">${esc(t('after'))}</span><strong>${esc(c.after.name)}</strong><span class="muted">${esc(App.fmtDate(c.after.scannedAt))}</span></div>
       </div>
+      ${scopeNotice(c)}
       <div class="summary">
         <div class="card"><span class="n">${T.before.rules} → ${T.after.rules}</span><span class="l">${esc(t('sumRules'))} <span class="delta ${dCls(T.before.rules, T.after.rules)}">${delta(T.before.rules, T.after.rules)}</span></span></div>
         <div class="card"><span class="n">${T.before.elements} → ${T.after.elements}</span><span class="l">${esc(t('chartElements'))} <span class="delta ${dCls(T.before.elements, T.after.elements)}">${delta(T.before.elements, T.after.elements)}</span></span></div>
         <div class="card critical"><span class="n">${T.before.critical} → ${T.after.critical}</span><span class="l">${esc(t('imp_critical'))} <span class="delta ${dCls(T.before.critical, T.after.critical)}">${delta(T.before.critical, T.after.critical)}</span></span></div>
         <div class="card ok"><span class="n">${T.fixedElements}</span><span class="l">${esc(t('fixedElements'))}</span></div>
         <div class="card ${T.newElements ? 'critical' : ''}"><span class="n">${T.newElements}</span><span class="l">${esc(t('newElements'))}</span></div>
+        ${T.notVerified ? `<div class="card manual"><span class="n">${T.notVerified}</span><span class="l">${esc(t('cmpNotVerifiedRules'))}</span></div>` : ''}
       </div>
       <div class="table-wrap"><table class="data">
         <caption>${esc(t('compareByRule'))}</caption>
@@ -135,7 +147,7 @@
               ${r.fixed.length ? `<p class="good">${esc(t('fixedElements'))}:</p><ul>${r.fixed.map((n) => `<li><code>${esc(n.selector)}</code></li>`).join('')}</ul>` : ''}
               ${r.added.length ? `<p class="bad">${esc(t('newElements'))}:</p><ul>${r.added.map((n) => `<li><code>${esc(n.selector)}</code><pre><code>${esc(n.html)}</code></pre></li>`).join('')}</ul>` : ''}
             </details>` : ''}</th>
-          <td>${App.badge(STATUS_CLS[r.status], t('cmp_' + r.status))}</td>
+          <td>${App.badge(STATUS_CLS[r.status], t('cmp_' + r.status))}${r.notRunIn ? `<br><span class="muted small">${esc(t('cmpNotRunIn_' + r.notRunIn))}</span>` : ''}</td>
           <td>${r.before}</td><td>${r.after}</td><td>${r.fixed.length}</td><td>${r.added.length}</td>
         </tr>`).join('')}</tbody></table></div>
       ${c.before.pageScreenshot && c.after.pageScreenshot ? `<div class="shots-compare">
