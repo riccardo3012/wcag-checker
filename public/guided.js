@@ -85,8 +85,11 @@
         }
         // confermata: tolta dalla coda solo se nel frattempo non è stata modificata di nuovo;
         // altrimenti la modifica successiva parte dalla revisione appena salvata
+        const newRev = out.entry ? out.entry.rev || 0 : 0;
         if (pending.get(c) === item) pending.delete(c);
-        else if (pending.has(c)) pending.get(c).baseRev = out.entry ? out.entry.rev || 0 : 0;
+        else if (pending.has(c)) pending.get(c).baseRev = newRev;
+        // il modulo aperto su questo criterio mostra il nostro salvataggio: da qui in poi vale la nuova revisione
+        if (r === report && shown && shown.c === c) shown.rev = newRev;
         // esiti del server (anche dei colleghi); i criteri ancora in coda mantengono il valore locale
         for (const k of Object.keys(r.checklist)) if (!(k in out.checklist) && !pending.has(k)) delete r.checklist[k];
         for (const [k, v] of Object.entries(out.checklist)) if (!pending.has(k)) r.checklist[k] = v;
@@ -140,9 +143,15 @@
     if (focusCard) { const h = $('#gd-card-title'); if (h) h.focus(); }
   }
 
+  // Esito mostrato all'apertura del modulo: base di ogni modifica (anche se nel frattempo
+  // un salvataggio in background ha aggiornato i dati in memoria con l'esito di un collega).
+  let shown = null;
+  let touched = false;
   function card(c) {
     const cr = CRITERIA[c];
     const r = results()[c] || {};
+    shown = { c, s: r.s || null, note: r.note || '', rev: r.rev || 0 };
+    touched = false;
     const a = autoFor(c);
     const idx = list.indexOf(c);
     const auto = a.violations
@@ -190,14 +199,13 @@
       }).join('')}</tbody></table></div>`;
   }
 
-  function record(c, outcome, note) {
+  function record(c, outcome, note, baseRev) {
     const res = results();
     const prev = res[c];
-    const baseRev = prev ? prev.rev || 0 : 0;
     if (!outcome && !note) { delete res[c]; } else {
       res[c] = { s: outcome || (prev && prev.s) || null, note: note.slice(0, 2000), by: App.user ? App.user.name : '', at: new Date().toISOString() };
       if (prev && prev.tc) res[c].tc = prev.tc;
-      if (prev && prev.rev) res[c].rev = prev.rev;
+      if (baseRev) res[c].rev = baseRev; // la revisione su cui si basa la modifica, finché il server non risponde
       if (!res[c].s) delete res[c];
     }
     persist(c, baseRev);
@@ -205,14 +213,22 @@
   const formValues = () => ({ outcome: (box.querySelector('input[name="gd-o"]:checked') || {}).value || null, note: ($('#gd-note') || {}).value || '' });
   // Salva solo se l'utente ha davvero cambiato esito o nota rispetto a quanto mostrato:
   // spostarsi tra i criteri non deve riscrivere (e firmare) l'esito di un collega.
-  const changed = (c, v) => { const r = results()[c]; return v.outcome !== ((r && r.s) || null) || v.note !== ((r && r.note) || ''); };
-  const saveCurrent = () => { if (!current) return; const v = formValues(); if (changed(current, v)) record(current, v.outcome, v.note); };
+  // Si confronta con quanto MOSTRATO all'apertura (non con i dati in memoria) e solo dopo un
+  // intervento dell'utente sul modulo.
+  const baseFor = (c) => (shown && shown.c === c ? shown.rev : ((results()[c] || {}).rev || 0));
+  const saveCurrent = () => {
+    if (!current || !touched || !shown || shown.c !== current) return;
+    const v = formValues();
+    if (v.outcome !== shown.s || v.note !== shown.note) record(current, v.outcome, v.note, shown.rev);
+    touched = false;
+  };
+  box.addEventListener('input', (e) => { if (e.target.id === 'gd-note') touched = true; });
 
   box.addEventListener('click', async (e) => {
     const item = e.target.closest('.gd-item');
     if (item) { saveCurrent(); current = item.dataset.c; render(true); return; }
     if (e.target.id === 'gd-prev') { saveCurrent(); current = list[Math.max(0, list.indexOf(current) - 1)]; render(true); }
-    if (e.target.id === 'gd-clear') { const p = results()[current]; delete results()[current]; persist(current, p ? p.rev || 0 : 0); render(true); }
+    if (e.target.id === 'gd-clear') { const base = baseFor(current); delete results()[current]; persist(current, base); render(true); }
     if (e.target.id === 'gd-see-issues') {
       App.selectReportTab('tab-issues');
       const g = document.querySelector('input[name="group"][value="criterion"]');
@@ -223,7 +239,7 @@
   });
   box.addEventListener('change', (e) => {
     if (e.target.id === 'gd-filter') { saveCurrent(); filter = e.target.value; current = visible()[0] || current; render(); $('#gd-filter').focus(); }
-    if (e.target.name === 'gd-o') { record(current, e.target.value, ($('#gd-note') || {}).value || ''); const id = e.target.id; render(); $('#' + id).focus(); }
+    if (e.target.name === 'gd-o') { record(current, e.target.value, ($('#gd-note') || {}).value || '', baseFor(current)); const id = e.target.id; render(); $('#' + id).focus(); }
   });
   box.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -249,7 +265,7 @@
         executedAt: new Date().toISOString(), severity: cr.level === 'A' ? 'serious' : 'moderate',
       });
       r.tc = tc.id;
-      persist(current, r.rev || 0);
+      persist(current, baseFor(current));
       App.toast(t('gdTcCreated', tc.id));
       App.reloadPageTests();
     } catch (e) { App.toast(e.message, 'error'); } finally { btn.disabled = false; }

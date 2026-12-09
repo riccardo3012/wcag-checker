@@ -47,7 +47,11 @@ async function makePdfs() {
   const img = await long.embedPng(PNG);
   for (let i = 0; i < 50; i++) long.addPage().drawImage(img, { x: 0, y: 0, width: 500, height: 700 });
   long.addPage().drawText('Testo a pagina 51', { font: await long.embedFont(StandardFonts.Helvetica), x: 50, y: 700 });
-  return { long: Buffer.from(await long.save()), plain: Buffer.from(await plain.save()), tagged: Buffer.from(await tagged.save()), scanned: Buffer.from(await scanned.save()),
+  // stesso contenuto di "plain" ma cifrato (dizionario /Encrypt): lingua e titolo non leggibili
+  const enc = await PDFDocument.create();
+  enc.addPage().drawText('Relazione annuale', { font: await enc.embedFont(StandardFonts.Helvetica), x: 50, y: 700 });
+  enc.context.trailerInfo.Encrypt = enc.context.register(enc.context.obj({ Filter: 'Standard', V: 1, R: 2, P: -4 }));
+  return { encrypted: Buffer.from(await enc.save({ useObjectStreams: false })), long: Buffer.from(await long.save()), plain: Buffer.from(await plain.save()), tagged: Buffer.from(await tagged.save()), scanned: Buffer.from(await scanned.save()),
     fontOnly: Buffer.from(await fontOnly.save()), mixed: Buffer.from(await mixed.save()) };
 }
 
@@ -88,10 +92,11 @@ const HTML = `<!doctype html>
 (async () => {
   const pdfs = await makePdfs();
   const big = { sent: 0, closed: false };
-  const net = { fail503: false, cookieAt: {} };
+  const net = { fail503: false, encrypt: false, cookieAt: {} };
   const srv = http.createServer((q, r) => {
     const files = { '/doc/relazione.pdf': pdfs.plain, '/doc/bilancio.pdf': pdfs.tagged, '/doc/modulo.pdf': pdfs.scanned };
     net.cookieAt[q.headers.host + q.url] = q.headers.cookie || '';
+    if (q.url === '/doc/relazione.pdf' && net.encrypt) { r.setHeader('content-type', 'application/pdf'); return r.end(pdfs.encrypted); }
     if (q.url === '/doc/modulo.pdf' && net.fail503) { r.statusCode = 503; return r.end('busy'); }
     if (q.url === '/doc/altrove.pdf') { r.statusCode = 302; r.setHeader('location', `http://localhost:${srv.address().port}/doc/esterno.pdf`); return r.end(); }
     if (q.url === '/doc/esterno.pdf') { r.setHeader('content-type', 'application/pdf'); return r.end(pdfs.plain); }
@@ -322,6 +327,48 @@ const HTML = `<!doctype html>
     const r4 = c4.rules.find((x) => x.id === 'pdf-image-only');
     assert.deepStrictEqual([r4.status, r4.fixed.length, r4.unverified.length], ['fixed', 1, 0]);
     assert.strictEqual(mk([rule('pdf-image-only', 'violation', [link('#l', L)])]).violations[0].nodes[0].detail.url, L);
+  });
+  await check('confronto: PDF cifrato nella seconda scansione = lingua "non verificata", non risolta', async () => {
+    const { compareReports } = require('../lib/compare');
+    net.encrypt = true;
+    const r3 = await scan(url, { version: '2.2', documents: true, wcag22Checks: true });
+    net.encrypt = false;
+    const d = r3.documents.find((x) => /relazione/.test(x.url));
+    assert.deepStrictEqual([d.encrypted, d.unchecked], [true, ['lang', 'title']]);
+    const c = compareReports(sanitizeReport(JSON.parse(JSON.stringify(r))), sanitizeReport(JSON.parse(JSON.stringify(r3))));
+    const lang = c.rules.find((x) => x.id === 'pdf-no-lang');
+    const u = lang.unverified.find((x) => /relazione/.test(x.url));
+    assert.ok(u, 'relazione non tra i non verificati');
+    assert.deepStrictEqual([u.reason, u.check, u.side], ['encrypted', 'lang', 'after']);
+    assert.ok(!lang.fixed.some((n) => /relazione/.test(n.html)), 'lingua dichiarata risolta');
+    assert.ok(!c.rules.find((x) => x.id === 'pdf-no-title').fixed.some((n) => /relazione/.test(n.html)), 'titolo dichiarato risolto');
+  });
+  await check('confronto: link spostati con gli stessi PDF = nessuna correzione o regressione fittizia', () => {
+    const { compareReports } = require('../lib/compare');
+    const A = 'https://esempio.it/doc/a.pdf';
+    const B = 'https://esempio.it/doc/b.pdf';
+    const mk = (nodes) => sanitizeReport({ finalUrl: 'https://esempio.it/', standard: 'WCAG 2.2 A/AA', scannedAt: new Date().toISOString(), incomplete: [],
+      profile: { version: '2.2', levels: ['A', 'AA'], documents: true, rules: ['pdf-image-only'] },
+      documents: [A, B].map((u) => ({ url: u, type: 'pdf', status: 'ok', links: 1, pages: 1, pagesChecked: 1, textComplete: true })),
+      violations: [{ id: 'pdf-image-only', impact: 'critical', criteria: ['1.1.1'], text: { en: { title: 'x' } }, nodes }] });
+    const link = (pos, u) => ({ selector: `li:nth-child(${pos}) > a`, html: `<a href="${u}">`, detail: { url: u } });
+    const c = compareReports(mk([link(1, A), link(2, B)]), mk([link(1, B), link(2, A)]));
+    const r1 = c.rules[0];
+    assert.deepStrictEqual([r1.status, r1.fixed.length, r1.added.length, r1.remaining.length], ['unchanged', 0, 0, 2]);
+    // due link allo stesso PDF, uno rimosso: un'occorrenza in meno, nessuna nuova
+    const c2 = compareReports(mk([link(1, A), link(3, A)]), mk([link(3, A)]));
+    assert.deepStrictEqual([c2.rules[0].fixed.length, c2.rules[0].added.length, c2.rules[0].fixed[0].selector], [1, 0, 'li:nth-child(1) > a']);
+  });
+  await check('confronto: il riepilogo non mostra miglioramenti se un\'occorrenza è solo passata a "da verificare"', () => {
+    const { compareReports } = require('../lib/compare');
+    const base = { finalUrl: 'https://esempio.it/', standard: 'WCAG 2.2 A/AA/AAA', scannedAt: new Date().toISOString(),
+      profile: { version: '2.2', levels: ['A', 'AA', 'AAA'], rules: ['aaa-target-size'] } };
+    const n = (sel) => ({ selector: sel, html: `<button id="${sel.slice(1)}">` });
+    const rule = (kind, nodes) => ({ id: 'aaa-target-size', kind, impact: 'minor', criteria: ['2.5.5'], text: { en: { title: 'x' } }, nodes });
+    const before = sanitizeReport({ ...base, violations: [rule('violation', [n('#a'), n('#b')])], incomplete: [] });
+    const after = sanitizeReport({ ...base, violations: [rule('violation', [n('#a')])], incomplete: [rule('incomplete', [n('#b')])] });
+    const T = compareReports(before, after).totals;
+    assert.deepStrictEqual([T.before.elements, T.after.elements, T.fixedElements, T.unverifiedElements], [1, 1, 0, 1]);
   });
   await check('solo livello A: nessun criterio AA o AAA', async () => {
     const a = await scan(url, { version: '2.2', levels: ['A'], wcag22Checks: true, documents: true });

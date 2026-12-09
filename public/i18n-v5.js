@@ -1,6 +1,11 @@
 /* Testi aggiuntivi v0.5 (accesso e utenti, source map, WCAG 2.2, documenti collegati, verifica guidata). */
 (() => {
   const it = {
+    // 0.5.5
+    covEncrypted: 'PDF cifrato: lingua e titolo non verificati',
+    cmpGapEncrypted: (c) => `ultima verifica impedita: PDF cifrato (${c} non leggibile)`, cmpGapNotChecked: (c) => `ultima verifica incompleta: ${c} non controllato`,
+    chk_lang: 'lingua', chk_title: 'titolo', chk_text: 'testo', chk_tagged: 'tag', chk_access: 'permessi',
+    cmpPendingNote: 'Il riepilogo conta solo le occorrenze con esito conclusivo in entrambe le scansioni; quelle in attesa di verifica sono indicate a parte.',
     // 0.5.4
     covUnreadable: (n) => `${n} non leggibili`, covUnreadablePages: (n, p) => `testo non verificato: ${n} ${n === 1 ? 'pagina non leggibile' : 'pagine non leggibili'} su ${p}`,
     covTextUnknown: 'testo non verificato per intero',
@@ -99,6 +104,11 @@
     tSourceFile: 'File sorgente', srcCopy: 'Copia percorso', srcCompDef: 'riga in cui è definito il componente (build di produzione con source map)',
   };
   const en = {
+    // 0.5.5
+    covEncrypted: 'encrypted PDF: language and title not verified',
+    cmpGapEncrypted: (c) => `last check prevented: encrypted PDF (${c} not readable)`, cmpGapNotChecked: (c) => `last check incomplete: ${c} not checked`,
+    chk_lang: 'language', chk_title: 'title', chk_text: 'text', chk_tagged: 'tags', chk_access: 'permissions',
+    cmpPendingNote: 'The summary counts only occurrences with a conclusive result in both scans; those awaiting verification are shown separately.',
     // 0.5.4
     covUnreadable: (n) => `${n} unreadable`, covUnreadablePages: (n, p) => `text not verified: ${n} unreadable ${n === 1 ? 'page' : 'pages'} of ${p}`,
     covTextUnknown: 'text not fully verified',

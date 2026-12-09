@@ -117,7 +117,9 @@
 
   // Perché un elemento non è stato verificato (documento non scaricato o letto in parte)
   function gapText(u) {
-    const why = u.reason === 'incomplete' ? t('cmpGapIncomplete')
+    const why = u.reason === 'encrypted' ? t('cmpGapEncrypted', t('chk_' + u.check))
+      : u.reason === 'not_checked' ? t('cmpGapNotChecked', t('chk_' + u.check))
+      : u.reason === 'incomplete' ? t('cmpGapIncomplete')
       : u.reason === 'unreadable' ? t('cmpGapUnreadable', u.unreadablePages, u.pages || u.unreadablePages)
       : u.reason === 'partial' ? t('cmpGapPartial', u.pagesChecked, u.pages)
       : u.httpStatus ? t('cmpGapHttp', u.httpStatus)
@@ -151,6 +153,7 @@
         ${T.unverifiedElements ? `<div class="card manual"><span class="n">${T.unverifiedElements}</span><span class="l">${esc(t('cmpUnverifiedEls'))}</span></div>` : ''}
         ${T.notVerified ? `<div class="card manual"><span class="n">${T.notVerified}</span><span class="l">${esc(t('cmpNotVerifiedRules'))}</span></div>` : ''}
       </div>
+      ${T.unverifiedElements || T.notVerified ? `<p class="hint">${esc(t('cmpPendingNote'))}</p>` : ''}
       <div class="table-wrap"><table class="data">
         <caption>${esc(t('compareByRule'))}</caption>
         <thead><tr><th scope="col">${esc(t('chartRule'))}</th><th scope="col">${esc(t('cmpStatus'))}</th><th scope="col">${esc(t('before'))}</th><th scope="col">${esc(t('after'))}</th><th scope="col">${esc(t('fixedElements'))}</th><th scope="col">${esc(t('newElements'))}</th></tr></thead>

@@ -189,13 +189,17 @@
   function docCoverage(d) {
     if (!d) return '';
     if (d.status === 'ok') {
-      if (d.pages && d.pagesChecked && d.pagesChecked < d.pages) return t('covPartial', d.pagesChecked, d.pages) + (d.unreadablePages ? ', ' + t('covUnreadable', d.unreadablePages) : '');
-      if (d.unreadablePages) return t('covUnreadablePages', d.unreadablePages, d.pages || d.unreadablePages);
-      if (d.textComplete === false) return t('covTextUnknown');
-      return d.pages ? t('covFull', d.pages) : t('docStatus_ok');
+      const meta = d.unchecked && (d.unchecked.includes('lang') || d.unchecked.includes('title')) ? ' · ' + t('covEncrypted') : '';
+      return docTextCoverage(d) + meta;
     }
     if (d.status === 'error') return d.httpStatus ? t('covHttp', d.httpStatus) : t('covNot', t('docStatus_error_' + (d.error || 'download')));
     return t('covNot', t('docStatus_' + d.status));
+  }
+  function docTextCoverage(d) {
+    if (d.pages && d.pagesChecked && d.pagesChecked < d.pages) return t('covPartial', d.pagesChecked, d.pages) + (d.unreadablePages ? ', ' + t('covUnreadable', d.unreadablePages) : '');
+    if (d.unreadablePages) return t('covUnreadablePages', d.unreadablePages, d.pages || d.unreadablePages);
+    if (d.textComplete === false) return t('covTextUnknown');
+    return d.pages ? t('covFull', d.pages) : t('docStatus_ok');
   }
   // Riga di copertura della scansione (report, PDF, CSV, ticket)
   function coverageLine(r = report) {
@@ -209,7 +213,7 @@
     const docs = r.documents || [];
     if (docs.length) {
       const ok = docs.filter((d) => d.status === 'ok');
-      const gaps = docs.filter((d) => d.status !== 'ok' || d.unreadablePages || d.textComplete === false || (d.pages && d.pagesChecked && d.pagesChecked < d.pages));
+      const gaps = docs.filter((d) => d.status !== 'ok' || (d.unchecked && d.unchecked.length) || d.unreadablePages || d.textComplete === false || (d.pages && d.pagesChecked && d.pagesChecked < d.pages));
       parts.push(t('covDocs', ok.length, docs.length) + (gaps.length ? ` (${gaps.slice(0, 6).map((d) => `${fileOf(d.url)}: ${docCoverage(d)}`).join('; ')}${gaps.length > 6 ? '…' : ''})` : ''));
     } else parts.push(p && p.documents ? t('covNoDocsFound') : t('covNoDocs'));
     return parts.join(' · ');
